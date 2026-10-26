@@ -1,0 +1,20 @@
+{
+  "name": "krishna-furnitures-database",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sequelize migrations and models based on Krishna Furnitures Database Schema document",
+  "scripts": {
+    "db:create": "node scripts/createDatabase.js",
+    "db:migrate": "sequelize-cli db:migrate",
+    "db:migrate:undo": "sequelize-cli db:migrate:undo"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "mysql2": "^3.11.5",
+    "sequelize": "^6.37.5"
+  },
+  "devDependencies": {
+    "sequelize-cli": "^6.6.2"
+  }
+  
+}
