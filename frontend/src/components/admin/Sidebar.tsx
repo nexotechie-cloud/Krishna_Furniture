@@ -1,0 +1,122 @@
+import { NavLink, useNavigate } from 'react-router-dom';
+
+interface MenuItem {
+  to: string;
+  label: string;
+  icon: string;
+}
+
+interface MenuGroup {
+  title: string;
+  items: MenuItem[];
+}
+
+const menuGroups: MenuGroup[] = [
+  {
+    title: 'OVERVIEW',
+    items: [
+      { to: '/admin/dashboard', label: 'Dashboard', icon: '▦' },
+    ],
+  },
+  {
+    title: 'PRODUCTS',
+    items: [
+      { to: '/admin/sofas', label: 'Sofa Management', icon: '▣' },
+      { to: '/admin/mattresses', label: 'Mattress Management', icon: '▤' },
+      { to: '/admin/pricing', label: 'Pricing Management', icon: '↗' },
+    ],
+  },
+  {
+    title: 'MASTER DATA',
+    items: [
+      { to: '/admin/colors', label: 'Color Master', icon: '◉' },
+      { to: '/admin/variants', label: 'Variant Master', icon: '◇' },
+      { to: '/admin/qualities', label: 'Quality Master', icon: '✧' },
+      { to: '/admin/sizes', label: 'Size Master', icon: '□' },
+      { to: '/admin/users', label: 'User Master', icon: '♙' },
+      { to: '/admin/roles', label: 'Role Master', icon: '♧' },
+    ],
+  },
+  {
+    title: 'OPERATIONS',
+    items: [
+      { to: '/admin/orders', label: 'Orders', icon: '▢' },
+      { to: '/admin/production', label: 'Production', icon: '⚙' },
+      { to: '/admin/enquiries', label: 'Enquiries', icon: '☏' },
+      { to: '/admin/customers', label: 'Customers', icon: '♙' },
+      { to: '/admin/reviews', label: 'Reviews', icon: '☆' },
+    ],
+  },
+];
+
+const Sidebar = () => {
+  const navigate = useNavigate();
+
+  const handleScreenClick = (toPath: string) => {
+    navigate(toPath);
+  };
+
+  return (
+    <aside className="admin-sidebar">
+      {/* Brand */}
+      <div className="sidebar-brand">
+        <div className="brand-logo">K</div>
+
+        <div className="brand-text">
+          <div className="brand-name">KRISHNA</div>
+          <div className="brand-subtitle">ADMIN CONSOLE</div>
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <nav className="sidebar-navigation">
+        {menuGroups.map((group) => (
+          <div className="sidebar-group" key={group.title}>
+            <div className="sidebar-group-title">{group.title}</div>
+
+            {group.items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                className={({ isActive }) =>
+                  `sidebar-link ${isActive ? 'active' : ''}`
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  handleScreenClick(item.to);
+                }}
+              >
+                <span className="sidebar-icon">{item.icon}</span>
+                <span className="sidebar-label">{item.label}</span>
+              </NavLink>
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      {/* Bottom section */}
+      <div className="sidebar-bottom">
+        <div className="sidebar-user">
+          <div className="user-avatar">A</div>
+
+          <div className="user-details">
+            <div className="user-name">Demo User</div>
+            <div className="user-role">Administrator</div>
+          </div>
+
+          <button
+            type="button"
+            className="user-menu-button"
+            aria-label="User options"
+          >
+            ⋯
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+};
+
+export default Sidebar;
