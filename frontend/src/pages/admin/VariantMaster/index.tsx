@@ -1,10 +1,3 @@
-import Placeholder from '../../../components/admin/Placeholder';
+import MasterMaintenance from '../../../components/admin/MasterMaintenance';
 import './VariantMaster.css';
-
-const VariantMaster = () => (
-  <div className="variant-master">
-    <Placeholder title="Variant Master" />
-  </div>
-);
-
-export default VariantMaster;
+export default function VariantMaster(){return <MasterMaintenance kind="variant"/>}

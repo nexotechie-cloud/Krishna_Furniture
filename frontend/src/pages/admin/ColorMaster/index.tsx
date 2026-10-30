@@ -1,10 +1,151 @@
-import Placeholder from '../../../components/admin/Placeholder';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import Button from '../../../components/common/Button';
+import Modal from '../../../components/common/Modal';
+import { useColors, type ColorStatusFilter } from './hooks/useColors';
+import type { ColorPayload, ColorRecord } from './services/colorService';
 import './ColorMaster.css';
 
-const ColorMaster = () => (
-  <div className="color-master">
-    <Placeholder title="Color Master" />
-  </div>
-);
+type DialogMode = 'add' | 'edit' | 'view' | null;
+
+const getErrorMessage = (error: unknown) => {
+  const candidate = error as { response?: { data?: { message?: string; errors?: string[] } }; message?: string };
+  return candidate?.response?.data?.message || candidate?.response?.data?.errors?.join(', ') || candidate?.message || 'Something went wrong. Please try again.';
+};
+
+const formatDate = (value?: string) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+};
+
+const ColorMaster = () => {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<ColorStatusFilter>('all');
+  const { colors, loading, error, refresh, create, update, setStatusForColor } = useColors(search, status);
+  const [dialog, setDialog] = useState<DialogMode>(null);
+  const [selected, setSelected] = useState<ColorRecord | null>(null);
+  const [form, setForm] = useState({ name: '', hex_code: '#315C4A', is_active: true });
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [confirmTarget, setConfirmTarget] = useState<ColorRecord | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  const openDialog = (mode: Exclude<DialogMode, null>, record?: ColorRecord) => {
+    setSelected(record || null);
+    setForm(record ? { name: record.name, hex_code: record.hex_code, is_active: record.is_active } : { name: '', hex_code: '#315C4A', is_active: true });
+    setFormError('');
+    setDialog(mode);
+  };
+
+  const closeDialog = () => { if (!saving) setDialog(null); };
+
+  const submitForm = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = form.name.trim();
+    const hex = form.hex_code.trim().toUpperCase();
+    if (!name) { setFormError('Color name is required.'); return; }
+    if (name.length > 80) { setFormError('Color name must be 80 characters or fewer.'); return; }
+    if (!/^#[0-9A-F]{6}$/.test(hex)) { setFormError('Enter a valid 6-digit hex color, for example #315C4A.'); return; }
+    setSaving(true); setFormError(''); setNotice('');
+    const payload: ColorPayload = { name, hex_code: hex, is_active: form.is_active };
+    try {
+      if (dialog === 'edit' && selected) await update(selected.id, payload);
+      else await create(payload);
+      setDialog(null);
+      setNotice(dialog === 'edit' ? 'Color updated successfully.' : 'Color added successfully.');
+    } catch (err) {
+      setFormError(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleStatus = async () => {
+    if (!confirmTarget) return;
+    setConfirming(true); setNotice('');
+    try {
+      await setStatusForColor(confirmTarget.id, !confirmTarget.is_active);
+      setNotice(`${confirmTarget.name} ${confirmTarget.is_active ? 'deactivated' : 'activated'} successfully.`);
+      setConfirmTarget(null);
+    } catch (err) {
+      setNotice(getErrorMessage(err));
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <section className="color-master">
+      <header className="cm-page-heading">
+        <div>
+          <h1>Color Master</h1>
+          <p>Manage upholstery colors used across product configurations.</p>
+        </div>
+        <Button onClick={() => openDialog('add')}><span className="cm-plus" aria-hidden="true">＋</span> Add color</Button>
+      </header>
+
+      {notice && <div className="cm-notice" role="status"><span>{notice}</span><button type="button" aria-label="Dismiss notification" onClick={() => setNotice('')}>×</button></div>}
+
+      <div className="cm-table-card">
+        <div className="cm-toolbar">
+          <label className="cm-search">
+            <span aria-hidden="true" className="cm-search-icon">⌕</span>
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search colors..." aria-label="Search colors by name or hex code" />
+          </label>
+          <label className="cm-status-filter"><span>Status</span>
+            <select value={status} onChange={(event) => setStatus(event.target.value as ColorStatusFilter)}>
+              <option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
+            </select>
+          </label>
+        </div>
+
+        {error && <div className="cm-error-state"><p>{error}</p><Button variant="secondary" onClick={() => void refresh()}>Try again</Button></div>}
+        {!error && <div className="cm-table-wrap">
+          <table className="cm-table">
+            <thead><tr><th>Color name</th><th>Color code</th><th>Status</th><th>Last updated</th><th>Actions</th></tr></thead>
+            <tbody>
+              {loading ? <tr><td colSpan={5} className="cm-state-cell"><span className="cm-spinner" /> Loading colors…</td></tr> : colors.length === 0 ? <tr><td colSpan={5} className="cm-state-cell"><strong>No colors found</strong><span>Try a different search or add a new color.</span></td></tr> : colors.map((color) => (
+                <tr key={color.id}>
+                  <td><strong className="cm-color-name">{color.name}</strong></td>
+                  <td><span className="cm-hex-value"><span className="cm-swatch" style={{ backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(color.hex_code) ? color.hex_code : '#FFFFFF' }} />{color.hex_code.toUpperCase()}</span></td>
+                  <td><span className={`cm-status-pill ${color.is_active ? 'is-active' : 'is-inactive'}`}>{color.is_active ? 'Active' : 'Inactive'}</span></td>
+                  <td>{formatDate(color.updated_at)}</td>
+                  <td><div className="cm-actions">
+                    <button type="button" className="cm-icon-button" title={`View ${color.name}`} aria-label={`View ${color.name}`} onClick={() => openDialog('view', color)}>⌕</button>
+                    <button type="button" className="cm-icon-button" title={`Edit ${color.name}`} aria-label={`Edit ${color.name}`} onClick={() => openDialog('edit', color)}>♢</button>
+                    <button type="button" className={`cm-status-button ${color.is_active ? 'deactivate' : 'activate'}`} onClick={() => setConfirmTarget(color)}>{color.is_active ? 'Deactivate' : 'Activate'}</button>
+                  </div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>}
+        <footer className="cm-table-footer"><span>{loading ? 'Loading records…' : `Showing ${colors.length} of ${colors.length} records`}</span><span>Color changes are saved to the database.</span></footer>
+      </div>
+
+      <Modal open={dialog !== null} onClose={closeDialog} title={dialog === 'view' ? 'Color details' : dialog === 'edit' ? 'Edit color' : 'Add color'}>
+        {dialog === 'view' && selected ? <div className="cm-view-details">
+          <div className="cm-large-swatch" style={{ backgroundColor: selected.hex_code }} />
+          <dl><div><dt>Color name</dt><dd>{selected.name}</dd></div><div><dt>Color code</dt><dd>{selected.hex_code.toUpperCase()}</dd></div><div><dt>Status</dt><dd>{selected.is_active ? 'Active' : 'Inactive'}</dd></div><div><dt>Created</dt><dd>{formatDate(selected.created_at)}</dd></div><div><dt>Last updated</dt><dd>{formatDate(selected.updated_at)}</dd></div></dl>
+          <div className="cm-modal-actions"><Button variant="secondary" onClick={closeDialog}>Close</Button><Button onClick={() => openDialog('edit', selected)}>Edit color</Button></div>
+        </div> : <form className="cm-form" onSubmit={submitForm}>
+          <label className="cm-field"><span>Color name <i>*</i></span><input autoFocus maxLength={80} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Forest Moss" disabled={saving} /></label>
+          <label className="cm-field"><span>Color code <i>*</i></span><div className="cm-code-input"><input type="color" value={/^#[0-9A-Fa-f]{6}$/.test(form.hex_code) ? form.hex_code : '#315C4A'} onChange={(event) => setForm({ ...form, hex_code: event.target.value.toUpperCase() })} aria-label="Choose color" disabled={saving} /><input value={form.hex_code} onChange={(event) => setForm({ ...form, hex_code: event.target.value.toUpperCase() })} placeholder="#315C4A" maxLength={7} spellCheck={false} disabled={saving} /></div><small>Use a 6-digit hexadecimal color code.</small></label>
+          <div className="cm-preview-row"><span>Preview</span><div><span className="cm-swatch cm-preview-swatch" style={{ backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(form.hex_code) ? form.hex_code : '#FFFFFF' }} />{form.name.trim() || 'Color name'}</div></div>
+          <label className="cm-checkbox"><input type="checkbox" checked={form.is_active} onChange={(event) => setForm({ ...form, is_active: event.target.checked })} disabled={saving} /><span>Active</span></label>
+          {formError && <p className="cm-form-error" role="alert">{formError}</p>}
+          <div className="cm-modal-actions"><Button variant="secondary" onClick={closeDialog} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? 'Saving…' : dialog === 'edit' ? 'Save changes' : 'Add color'}</Button></div>
+        </form>}
+      </Modal>
+
+      <Modal open={confirmTarget !== null} onClose={() => { if (!confirming) setConfirmTarget(null); }} title={`${confirmTarget?.is_active ? 'Deactivate' : 'Activate'} color`}>
+        <div className="cm-confirm-content"><p>{confirmTarget?.is_active ? `Deactivate ${confirmTarget?.name}? It will no longer be available for new product configurations. Existing orders will remain unchanged.` : `Activate ${confirmTarget?.name}? It will be available for product configurations again.`}</p><div className="cm-modal-actions"><Button variant="secondary" onClick={() => setConfirmTarget(null)} disabled={confirming}>Cancel</Button><Button onClick={() => void toggleStatus()} disabled={confirming}>{confirming ? 'Updating…' : 'Confirm'}</Button></div></div>
+      </Modal>
+    </section>
+  );
+};
 
 export default ColorMaster;

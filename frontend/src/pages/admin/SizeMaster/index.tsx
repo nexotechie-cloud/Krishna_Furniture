@@ -1,10 +1,3 @@
-import Placeholder from '../../../components/admin/Placeholder';
+import MasterMaintenance from '../../../components/admin/MasterMaintenance';
 import './SizeMaster.css';
-
-const SizeMaster = () => (
-  <div className="size-master">
-    <Placeholder title="Size Master" />
-  </div>
-);
-
-export default SizeMaster;
+export default function SizeMaster(){return <MasterMaintenance kind="size"/>}
