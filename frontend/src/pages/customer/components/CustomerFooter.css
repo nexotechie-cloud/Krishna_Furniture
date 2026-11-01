@@ -1,0 +1,30 @@
+.customer-footer { background: #0d3026; color: #eef3ef; margin-top: auto; }
+.customer-footer a { color: #aebdb5; }
+.customer-footer__newsletter { max-width: 1510px; margin: 0 auto; padding: 52px clamp(26px, 5vw, 96px) 48px; display: grid; grid-template-columns: 1fr minmax(360px, .9fr); gap: 54px; align-items: center; border-bottom: 1px solid rgba(238,243,239,.16); }
+.customer-footer__eyebrow { display: block; color: #d4e1d9; font-size: 11px; font-weight: 700; letter-spacing: 2px; margin-bottom: 17px; }
+.customer-footer__newsletter h2 { color: #fff; font-size: clamp(24px, 2vw, 34px); font-weight: 500; letter-spacing: -1.2px; margin-bottom: 7px; }
+.customer-footer__newsletter p { color: #a9b8b0; font-size: 13px; }
+.customer-footer__newsletter form { display: flex; flex-direction: column; gap: 8px; }
+.customer-footer__newsletter label { font-size: 11px; color: #c2cec7; }
+.customer-footer__subscribe-row { display: flex; gap: 10px; }
+.customer-footer__subscribe-row input { height: 50px; min-width: 0; flex: 1; background: rgba(255,255,255,.08); color: white; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 0 15px; font: inherit; font-size: 12px; }
+.customer-footer__subscribe-row button { height: 50px; padding: 0 22px; border: 0; border-radius: 8px; background: #fff; color: #173d30; font-weight: 650; cursor: pointer; }
+.customer-footer__notice { color: #d4e1d9; font-size: 12px; }
+.customer-footer__columns { max-width: 1510px; margin: 0 auto; padding: 48px clamp(26px, 5vw, 96px) 54px; display: grid; grid-template-columns: 1.25fr .8fr 1fr 1fr; gap: clamp(30px, 5vw, 90px); }
+.customer-footer__columns section { display: flex; flex-direction: column; align-items: flex-start; gap: 11px; }
+.customer-footer__columns h3 { color: white; font-size: 14px; margin-bottom: 7px; }
+.customer-footer__columns section > a, .customer-footer__columns section > p { font-size: 12px; line-height: 1.5; }
+.customer-footer__columns section > a:hover { color: white; }
+.customer-brand--footer { color: #eef3ef !important; margin-bottom: 10px; }
+.customer-brand--footer .customer-brand__mark { color: #e7e4d8; border: 1px solid rgba(238,243,239,.35); background: transparent; }
+.customer-brand--footer .customer-brand__text small { color: #b5c3bb; }
+.customer-footer__about > p { max-width: 300px; color: #aebdb5; }
+.customer-footer__social { display: flex; gap: 10px; margin-top: 8px; }
+.customer-footer__social a { border: 1px solid rgba(238,243,239,.23); width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: #dbe4de; font-size: 17px; }
+.customer-footer__gst { border-left: 2px solid #d3ded7; padding-left: 12px; display: flex; flex-direction: column; gap: 2px; color: #c5d0c9; }
+.customer-footer__gst small { font-size: 9px; letter-spacing: 1.5px; }
+.customer-footer__gst strong { font-size: 11px; }
+.customer-footer__bottom { min-height: 42px; padding: 12px clamp(26px, 5vw, 96px); display: flex; justify-content: space-between; background: #09271f; color: #96a89f; font-size: 10px; }
+.customer-footer__bottom strong { color: #c6d2cb; }
+@media(max-width: 900px) { .customer-footer__newsletter { grid-template-columns: 1fr; gap: 26px; } .customer-footer__columns { grid-template-columns: 1fr 1fr; } }
+@media(max-width: 560px) { .customer-footer__columns { grid-template-columns: 1fr; gap: 30px; } .customer-footer__bottom { flex-direction: column; gap: 5px; } .customer-footer__subscribe-row button { padding: 0 13px; } }

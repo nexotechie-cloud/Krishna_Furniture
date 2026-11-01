@@ -1,0 +1,50 @@
+'use strict';
+
+const { getEffectivePermissionNames, restrictTestModePermissions } = require('../services/permissionService');
+
+function authorizePermission(permissionName) {
+  return async (req, res, next) => {
+    if (!req.user || req.user.id == null) {
+      return res.status(401).json({ success: false, message: 'Authentication required' });
+    }
+    try {
+      const assignedPermissions = await getEffectivePermissionNames(req.user.id);
+      const permissions = req.authMode === 'test'
+        ? restrictTestModePermissions(assignedPermissions)
+        : assignedPermissions;
+      if (!permissions.includes(permissionName)) {
+        return res.status(403).json({ success: false, message: 'Permission denied' });
+      }
+      req.effectivePermissions = permissions;
+      return next();
+    } catch (error) {
+      console.error('Permission check failed:', error);
+      return res.status(500).json({ success: false, message: 'Unable to verify permissions' });
+    }
+  };
+}
+
+function authorizeAnyPermission(permissionNames) {
+  return async (req, res, next) => {
+    if (!req.user || req.user.id == null) {
+      return res.status(401).json({ success: false, message: 'Authentication required' });
+    }
+    try {
+      const assignedPermissions = await getEffectivePermissionNames(req.user.id);
+      const permissions = req.authMode === 'test'
+        ? restrictTestModePermissions(assignedPermissions)
+        : assignedPermissions;
+      if (!permissionNames.some(permission => permissions.includes(permission))) {
+        return res.status(403).json({ success: false, message: 'Permission denied' });
+      }
+      req.effectivePermissions = permissions;
+      return next();
+    } catch (error) {
+      console.error('Permission check failed:', error);
+      return res.status(500).json({ success: false, message: 'Unable to verify permissions' });
+    }
+  };
+}
+
+module.exports = authorizePermission;
+module.exports.authorizeAnyPermission = authorizeAnyPermission;
