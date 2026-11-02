@@ -27,6 +27,14 @@ if (db.User && db.Role && db.UserRole) {
 if (db.RolePermission && db.Role) db.RolePermission.belongsTo(db.Role, { foreignKey: 'role_id', as: 'RoleId', constraints: false });
 if (db.RolePermission && db.Permission) db.RolePermission.belongsTo(db.Permission, { foreignKey: 'permission_id', as: 'PermissionId', constraints: false });
 if (db.RolePermission && db.User) db.RolePermission.belongsTo(db.User, { foreignKey: 'granted_by', as: 'GrantedBy', constraints: false });
+if (db.Permission && db.Role && db.RolePermission) {
+  db.Permission.belongsToMany(db.Role, { through: db.RolePermission, foreignKey: 'permission_id', otherKey: 'role_id', as: 'Roles', constraints: false });
+  db.Role.belongsToMany(db.Permission, { through: db.RolePermission, foreignKey: 'role_id', otherKey: 'permission_id', as: 'Permissions', constraints: false });
+}
+if (db.UserPermission && db.User && db.Permission) {
+  db.User.belongsToMany(db.Permission, { through: db.UserPermission, foreignKey: 'user_id', otherKey: 'permission_id', as: 'DirectPermissions', constraints: false });
+  db.Permission.belongsToMany(db.User, { through: db.UserPermission, foreignKey: 'permission_id', otherKey: 'user_id', as: 'UsersWithDirectPermission', constraints: false });
+}
 if (db.UserPermission && db.User) db.UserPermission.belongsTo(db.User, { foreignKey: 'user_id', as: 'UserId', constraints: false });
 if (db.UserPermission && db.Permission) db.UserPermission.belongsTo(db.Permission, { foreignKey: 'permission_id', as: 'PermissionId', constraints: false });
 if (db.UserPermission && db.User) db.UserPermission.belongsTo(db.User, { foreignKey: 'updated_by', as: 'UpdatedBy', constraints: false });

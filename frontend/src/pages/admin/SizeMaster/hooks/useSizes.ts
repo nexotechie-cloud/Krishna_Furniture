@@ -5,6 +5,7 @@ const messageOf=(e:unknown)=>{const x=e as {response?:{data?:{message?:string}};
 export function useSizes(search:string,status:MasterStatus,productType:ProductType|'ALL'){
  const [records,setRecords]=useState<SizeRecord[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const refresh=useCallback(async()=>{setLoading(true);setError('');try{setRecords(await sizeService.list({search:search.trim()||undefined,status,product_type:productType==='ALL'?undefined:productType}))}catch(e){setError(messageOf(e))}finally{setLoading(false)}},[search,status,productType]);
+ // eslint-disable-next-line react-hooks/set-state-in-effect -- load records when filters change.
  useEffect(()=>{void refresh()},[refresh]);
  const create=async(p:SizePayload)=>{const r=await sizeService.create(p);await refresh();return r};
  const update=async(id:number,p:SizePayload)=>{const r=await sizeService.update(id,p);await refresh();return r};

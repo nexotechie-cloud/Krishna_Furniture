@@ -4,6 +4,11 @@
   "private": true,
   "description": "Sequelize migrations and models based on Krishna Furnitures Database Schema document",
   "scripts": {
+    "start": "node server.js",
+    "security:test": "node scripts/auth_security_test.js",
+    "roles:test": "node scripts/_role_api_test.js",
+    "admin:bootstrap": "node scripts/bootstrap_admin.js",
+    "permissions:seed": "node scripts/seedPermissions.js",
     "db:create": "node scripts/createDatabase.js",
     "db:migrate": "sequelize-cli db:migrate",
     "db:migrate:undo": "sequelize-cli db:migrate:undo"

@@ -1,6 +1,6 @@
 import type { AxiosResponse } from 'axios';
 import api from './axios';
-import type { ApiResponse, User, UserPayload } from '../types';
+import type { ApiResponse, Role, User, UserPayload } from '../types';
 
 /**
  * Fetch all users from the API.
@@ -44,3 +44,6 @@ export const updateUser = (
  */
 export const deleteUser = (id: string | number): Promise<AxiosResponse<ApiResponse<unknown>>> =>
   api.delete(`/users/${id}`);
+
+export const getUserRoles = (id: string | number): Promise<AxiosResponse<ApiResponse<Role[]>>> =>
+  api.get(`/users/${id}/roles`);

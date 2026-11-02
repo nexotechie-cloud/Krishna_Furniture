@@ -3,20 +3,18 @@
 const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');
+const { requireCsrfProtection } = require('../middleware/requestSecurity');
 
-// GET all users
+// Temporary UI development mode: User Master endpoints are public until
+// authentication and authorization are brought back in a later phase.
+router.use(requireCsrfProtection);
+
 router.get('/', userController.getAllUsers);
-
-// GET single user by ID
-router.get('/:id', userController.getUserById);
-
-// POST create user
+router.get('/:id/roles', userController.getUserRoles);
+router.put('/:id/roles', userController.updateUserRoles);
 router.post('/', userController.createUser);
-
-// PUT update user
 router.put('/:id', userController.updateUser);
-
-// DELETE user
 router.delete('/:id', userController.deleteUser);
+router.get('/:id', userController.getUserById);
 
 module.exports = router;

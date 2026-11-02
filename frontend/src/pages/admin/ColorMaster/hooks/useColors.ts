@@ -26,6 +26,7 @@ export const useColors = (search: string, status: ColorStatusFilter) => {
     }
   }, [search, status]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load remote records when filters change.
   useEffect(() => { void refresh(); }, [refresh]);
 
   const create = async (payload: ColorPayload) => {

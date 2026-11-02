@@ -36,6 +36,7 @@ const SofaManagement = () => {
     catch (err) { const apiError = err as AxiosError<{ message?: string }>; setError(apiError.response?.data?.message || 'Unable to load sofa models. Check the server connection.'); }
     finally { setLoading(false); }
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch sofas on mount.
   useEffect(() => { loadSofas(); }, [loadSofas]);
 
   const visibleSofas = useMemo(() => sofas.filter((sofa) => {
