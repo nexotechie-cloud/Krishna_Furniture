@@ -30,7 +30,7 @@ const CustomerFooter = () => {
           <div className="customer-footer__social" aria-label="Social media"><Link to="/customer/social/instagram" aria-label="Instagram">◎</Link><Link to="/customer/social/facebook" aria-label="Facebook">f</Link><Link to="/customer/social/whatsapp" aria-label="WhatsApp">◉</Link></div>
         </section>
         <section><h3>Quick Links</h3><Link to="/">Home</Link><Link to="/products">Sofas</Link><Link to="/mattresses">Mattresses</Link><Link to="/custom-enquiry">Custom Design Enquiry</Link><Link to="/orders">My Orders</Link><Link to="/customer/contact">Contact Us</Link></section>
-        <section><h3>Contact Us</h3><p>✉　[Email address to be added]</p><p>♧　[Phone number to be added]</p><p>⌖　[Business address to be added]</p><p className="customer-footer__gst"><small>GSTIN</small><strong>[GSTIN to be added]</strong></p></section>
+        <section><h3>Contact Us</h3><p>✉ [Email address to be added]</p><p>♧ [Phone number to be added]</p><p>⌖ [Business address to be added]</p><p className="customer-footer__gst"><small>GSTIN</small><strong>[GSTIN to be added]</strong></p></section>
         <section><h3>Customer Support</h3><Link to="/customer/faqs">FAQs</Link><Link to="/customer/shipping">Shipping and Delivery</Link><Link to="/customer/refunds">Cancellation and Refund Policy</Link><Link to="/customer/privacy">Privacy Policy</Link><Link to="/customer/terms">Terms and Conditions</Link></section>
       </div>
       <div className="customer-footer__bottom"><span>© {new Date().getFullYear()} Krishna Furnitures. All rights reserved.</span><strong>Your comfort, our craftsmanship.</strong></div>

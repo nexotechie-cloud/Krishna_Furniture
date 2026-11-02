@@ -1,0 +1,12 @@
+'use strict';
+const express = require('express');
+const controller = require('../controllers/sofaController');
+const router = express.Router();
+router.get('/', controller.list);
+const sofaImageBody = express.raw({ type: 'multipart/form-data', limit: '6mb' });
+router.post('/', sofaImageBody, controller.create);
+router.get('/:id', controller.getOne);
+router.put('/:id', sofaImageBody, controller.update);
+router.patch('/:id/status', controller.updateStatus);
+router.delete('/:id', controller.remove);
+module.exports = router;

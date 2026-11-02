@@ -1,13 +1,26 @@
-import { Link } from 'react-router-dom';
+interface HeaderProps {
+  onMenuClick: () => void;
+}
 
-const Header = () => {
-  return <header className="admin-header">
-    <div className="header-title">Krishna Furnitures</div>
-    <div className="header-right">
-      <span className="header-environment">Admin console</span>
-      <Link className="admin-signout" to="/">Back to store</Link>
+const Header = ({ onMenuClick }: HeaderProps) => (
+  <header className="admin-header">
+    <div className="header-leading">
+      <button type="button" className="header-menu-button" onClick={onMenuClick} aria-label="Open navigation menu" aria-controls="admin-navigation">
+        <span /><span /><span />
+      </button>
+      <div className="header-title">Krishna Furnitures</div>
     </div>
-  </header>;
-};
+
+    <div className="header-right">
+      <span className="header-environment">
+        Demo environment
+      </span>
+
+      <div className="header-avatar">
+        AD
+      </div>
+    </div>
+  </header>
+);
 
 export default Header;

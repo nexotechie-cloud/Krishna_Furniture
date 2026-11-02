@@ -1,0 +1,1 @@
+Get-ChildItem -Path 'frontend/src' -Recurse -File | Where-Object { .Extension -in '.jsx','.js','.tsx','.ts' -and .FullName -notmatch 'node_modules' } | ForEach-Object { .FullName.Replace('C:\Users\Benson\Documents\FreeLance_Projects\KF\src\Krishna_Furniture\frontend\src\','') } | Sort-Object
