@@ -4540,3 +4540,14 @@ backend/node_modules/wrappy/LICENSE
 backend/node_modules/wrappy/package.json
 backend/node_modules/wrappy/README.md
 backend/node_modules/wrappy/wrappy.js
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build files
+dist/
+
+# Environment files
+.env
+.env.*
+!.env.example
