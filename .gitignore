@@ -1,4 +1,5 @@
 backend/.env
+backend/uploads/sofa-management/images/
 backend/node_modules/.package-lock.json
 backend/node_modules/.bin/css-beautify
 backend/node_modules/.bin/css-beautify.cmd

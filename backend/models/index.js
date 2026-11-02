@@ -39,8 +39,10 @@ if (db.FileRoleAccess && db.User) db.FileRoleAccess.belongsTo(db.User, { foreign
 if (db.Color && db.ColorGroup) db.Color.belongsTo(db.ColorGroup, { foreignKey: 'color_group_id', as: 'ColorGroupId', constraints: false });
 if (db.SofaModel && db.User) db.SofaModel.belongsTo(db.User, { foreignKey: 'created_by', as: 'CreatedBy', constraints: false });
 if (db.SofaImage && db.SofaModel) db.SofaImage.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });
+if (db.SofaModel && db.SofaImage) db.SofaModel.hasMany(db.SofaImage, { foreignKey: 'sofa_model_id', as: 'Images', constraints: false });
 if (db.SofaImage && db.File) db.SofaImage.belongsTo(db.File, { foreignKey: 'file_id', as: 'FileId', constraints: false });
 if (db.SofaConfiguration && db.SofaModel) db.SofaConfiguration.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });
+if (db.SofaModel && db.SofaConfiguration) db.SofaModel.hasMany(db.SofaConfiguration, { foreignKey: 'sofa_model_id', as: 'Configurations', constraints: false });
 if (db.SofaConfiguration && db.Variant) db.SofaConfiguration.belongsTo(db.Variant, { foreignKey: 'variant_id', as: 'VariantId', constraints: false });
 if (db.SofaConfiguration && db.Quality) db.SofaConfiguration.belongsTo(db.Quality, { foreignKey: 'quality_id', as: 'QualityId', constraints: false });
 if (db.SofaConfiguration && db.Size) db.SofaConfiguration.belongsTo(db.Size, { foreignKey: 'size_id', as: 'SizeId', constraints: false });
@@ -62,6 +64,12 @@ if (db.PriceHistory && db.Price) db.PriceHistory.belongsTo(db.Price, { foreignKe
 if (db.PriceHistory && db.User) db.PriceHistory.belongsTo(db.User, { foreignKey: 'changed_by', as: 'ChangedBy', constraints: false });
 if (db.CustomerAddress && db.Customer) db.CustomerAddress.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
 if (db.Order && db.Customer) db.Order.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
+if (db.Order && db.OrderItem) db.Order.hasMany(db.OrderItem, { foreignKey: 'order_id', as: 'Items', constraints: false });
+if (db.Order && db.Payment) db.Order.hasMany(db.Payment, { foreignKey: 'order_id', as: 'Payments', constraints: false });
+if (db.Order && db.Delivery) db.Order.hasMany(db.Delivery, { foreignKey: 'order_id', as: 'Deliveries', constraints: false });
+if (db.OrderItem && db.ProductionOrder) db.OrderItem.hasMany(db.ProductionOrder, { foreignKey: 'order_item_id', as: 'ProductionOrders', constraints: false });
+if (db.Customer && db.Order) db.Customer.hasMany(db.Order, { foreignKey: 'customer_id', as: 'Orders', constraints: false });
+if (db.Customer && db.CustomerAddress) db.Customer.hasMany(db.CustomerAddress, { foreignKey: 'customer_id', as: 'Addresses', constraints: false });
 if (db.Order && db.CustomerAddress) db.Order.belongsTo(db.CustomerAddress, { foreignKey: 'shipping_address_id', as: 'ShippingAddressId', constraints: false });
 if (db.Order && db.CustomEnquiry) db.Order.belongsTo(db.CustomEnquiry, { foreignKey: 'enquiry_id', as: 'EnquiryId', constraints: false });
 if (db.Order && db.Coupon) db.Order.belongsTo(db.Coupon, { foreignKey: 'coupon_id', as: 'CouponId', constraints: false });
@@ -76,6 +84,7 @@ if (db.Payment && db.User) db.Payment.belongsTo(db.User, { foreignKey: 'recorded
 if (db.Delivery && db.Order) db.Delivery.belongsTo(db.Order, { foreignKey: 'order_id', as: 'OrderId', constraints: false });
 if (db.Delivery && db.User) db.Delivery.belongsTo(db.User, { foreignKey: 'updated_by', as: 'UpdatedBy', constraints: false });
 if (db.OrderStatusHistory && db.Order) db.OrderStatusHistory.belongsTo(db.Order, { foreignKey: 'order_id', as: 'OrderId', constraints: false });
+if (db.Order && db.OrderStatusHistory) db.Order.hasMany(db.OrderStatusHistory, { foreignKey: 'order_id', as: 'StatusHistory', constraints: false });
 if (db.OrderStatusHistory && db.User) db.OrderStatusHistory.belongsTo(db.User, { foreignKey: 'changed_by', as: 'ChangedBy', constraints: false });
 if (db.ProductionOrder && db.OrderItem) db.ProductionOrder.belongsTo(db.OrderItem, { foreignKey: 'order_item_id', as: 'OrderItemId', constraints: false });
 if (db.ProductionOrder && db.ProductionStage) db.ProductionOrder.belongsTo(db.ProductionStage, { foreignKey: 'production_stage_id', as: 'ProductionStageId', constraints: false });
@@ -84,8 +93,11 @@ if (db.ProductionStageLog && db.ProductionOrder) db.ProductionStageLog.belongsTo
 if (db.ProductionStageLog && db.ProductionStage) db.ProductionStageLog.belongsTo(db.ProductionStage, { foreignKey: 'production_stage_id', as: 'ProductionStageId', constraints: false });
 if (db.ProductionStageLog && db.User) db.ProductionStageLog.belongsTo(db.User, { foreignKey: 'updated_by', as: 'UpdatedBy', constraints: false });
 if (db.CustomEnquiry && db.Customer) db.CustomEnquiry.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
+if (db.CustomEnquiry && db.EnquiryQuotation) db.CustomEnquiry.hasMany(db.EnquiryQuotation, { foreignKey: 'enquiry_id', as: 'Quotations', constraints: false });
+if (db.CustomEnquiry && db.EnquiryMessage) db.CustomEnquiry.hasMany(db.EnquiryMessage, { foreignKey: 'enquiry_id', as: 'Messages', constraints: false });
 if (db.CustomEnquiry && db.User) db.CustomEnquiry.belongsTo(db.User, { foreignKey: 'quoted_by', as: 'QuotedBy', constraints: false });
 if (db.Review && db.Customer) db.Review.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
+if (db.Customer && db.Review) db.Customer.hasMany(db.Review, { foreignKey: 'customer_id', as: 'Reviews', constraints: false });
 if (db.Review && db.Order) db.Review.belongsTo(db.Order, { foreignKey: 'order_id', as: 'OrderId', constraints: false });
 if (db.Review && db.SofaModel) db.Review.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });
 if (db.Review && db.Mattress) db.Review.belongsTo(db.Mattress, { foreignKey: 'mattress_id', as: 'MattressId', constraints: false });
@@ -109,11 +121,15 @@ if (db.Invoice && db.User) db.Invoice.belongsTo(db.User, { foreignKey: 'issued_b
 if (db.PaymentGatewayEvent && db.Payment) db.PaymentGatewayEvent.belongsTo(db.Payment, { foreignKey: 'payment_id', as: 'PaymentId', constraints: false });
 if (db.EnquiryAttachment && db.CustomEnquiry) db.EnquiryAttachment.belongsTo(db.CustomEnquiry, { foreignKey: 'enquiry_id', as: 'EnquiryId', constraints: false });
 if (db.EnquiryAttachment && db.File) db.EnquiryAttachment.belongsTo(db.File, { foreignKey: 'file_id', as: 'FileId', constraints: false });
+if (db.CustomEnquiry && db.EnquiryAttachment) db.CustomEnquiry.hasMany(db.EnquiryAttachment, { foreignKey: 'enquiry_id', as: 'Attachments', constraints: false });
 if (db.EnquiryMessage && db.CustomEnquiry) db.EnquiryMessage.belongsTo(db.CustomEnquiry, { foreignKey: 'enquiry_id', as: 'EnquiryId', constraints: false });
 if (db.EnquiryMessage && db.Customer) db.EnquiryMessage.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
 if (db.EnquiryMessage && db.User) db.EnquiryMessage.belongsTo(db.User, { foreignKey: 'user_id', as: 'UserId', constraints: false });
 if (db.EnquiryQuotation && db.CustomEnquiry) db.EnquiryQuotation.belongsTo(db.CustomEnquiry, { foreignKey: 'enquiry_id', as: 'EnquiryId', constraints: false });
 if (db.EnquiryQuotation && db.User) db.EnquiryQuotation.belongsTo(db.User, { foreignKey: 'quoted_by', as: 'QuotedBy', constraints: false });
+if (db.EnquiryQuotationAttachment && db.EnquiryQuotation) db.EnquiryQuotationAttachment.belongsTo(db.EnquiryQuotation, { foreignKey: 'quotation_id', as: 'QuotationId', constraints: false });
+if (db.EnquiryQuotationAttachment && db.File) db.EnquiryQuotationAttachment.belongsTo(db.File, { foreignKey: 'file_id', as: 'FileId', constraints: false });
+if (db.EnquiryQuotation && db.EnquiryQuotationAttachment) db.EnquiryQuotation.hasMany(db.EnquiryQuotationAttachment, { foreignKey: 'quotation_id', as: 'Attachments', constraints: false });
 if (db.ServiceRequest && db.Order) db.ServiceRequest.belongsTo(db.Order, { foreignKey: 'order_id', as: 'OrderId', constraints: false });
 if (db.ServiceRequest && db.OrderItem) db.ServiceRequest.belongsTo(db.OrderItem, { foreignKey: 'order_item_id', as: 'OrderItemId', constraints: false });
 if (db.ServiceRequest && db.Customer) db.ServiceRequest.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
@@ -134,6 +150,7 @@ if (db.AdminCustomization && db.File) db.AdminCustomization.belongsTo(db.File, {
 if (db.AdminCustomization && db.User) db.AdminCustomization.belongsTo(db.User, { foreignKey: 'updated_by', as: 'UpdatedBy', constraints: false });
 if (db.ReviewImage && db.Review) db.ReviewImage.belongsTo(db.Review, { foreignKey: 'review_id', as: 'ReviewId', constraints: false });
 if (db.ReviewImage && db.File) db.ReviewImage.belongsTo(db.File, { foreignKey: 'file_id', as: 'FileId', constraints: false });
+if (db.Review && db.ReviewImage) db.Review.hasMany(db.ReviewImage, { foreignKey: 'review_id', as: 'Images', constraints: false });
 
 db.sequelize = sequelize;
 db.Sequelize = Sequelize;

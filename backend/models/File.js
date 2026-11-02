@@ -13,7 +13,7 @@ module.exports = (sequelize, DataTypes, Sequelize) => {
     "entity_type": { type: DataTypes.STRING(50), allowNull: true },
     "entity_id": { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     "visibility": { type: DataTypes.ENUM("PUBLIC", "ROLE_RESTRICTED", "PRIVATE"), allowNull: false, defaultValue: "ROLE_RESTRICTED" },
-    "uploaded_by": { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+    "uploaded_by": { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     "created_at": { type: DataTypes.DATE, allowNull: false, defaultValue: Sequelize.literal("CURRENT_TIMESTAMP(3)") },
     "deleted_at": { type: DataTypes.DATE, allowNull: true }
   }, {
