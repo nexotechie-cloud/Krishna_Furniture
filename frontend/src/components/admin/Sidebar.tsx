@@ -52,6 +52,13 @@ const menuGroups: MenuGroup[] = [
       { to: '/admin/reviews', label: 'Reviews', icon: '☆' },
     ],
   },
+  {
+    title: 'HUMAN RESOURCES',
+    items: [
+      { to: '/admin/employee-salary', label: 'Employee Salary', icon: '⊞' },
+      { to: '/admin/employee-salary-details', label: 'Employee Salary Details', icon: '▤' },
+    ],
+  },
 ];
 
 const Sidebar = ({ isOpen, onNavigate }: SidebarProps) => {

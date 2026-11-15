@@ -5,9 +5,11 @@ const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
 const { Op } = require("sequelize");
-const { SofaModel, SofaConfiguration, SofaImage, File, User } = db;
+const { SofaModel, SofaConfiguration, SofaImage, SofaColor, Color, File, User } = db;
 const sofaTypes = ["2_SEATER", "3_SEATER", "5_SEATER", "L_SHAPE", "CHAISE"];
 const statuses = ["DRAFT", "ACTIVE", "INACTIVE"];
+const variantStatuses = ["DRAFT", "ACTIVE"];
+const stockStatuses = ["IN_STOCK", "OUT_OF_STOCK", "LOW_STOCK"];
 const imageDirectory = path.join(
   __dirname,
   "..",
@@ -41,7 +43,7 @@ const imageTypes = {
 };
 
 const parseBody = (req) => {
-  if (!Buffer.isBuffer(req.body)) return { fields: req.body || {}, file: null };
+  if (!Buffer.isBuffer(req.body)) return { fields: req.body || {}, file: null, colorFiles: [], defaultFiles: [] };
   const contentType = req.headers["content-type"] || "";
   const boundary = contentType.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
   if (!boundary)
@@ -51,6 +53,8 @@ const parseBody = (req) => {
   const delimiter = Buffer.from(`--${boundary[1] || boundary[2]}`);
   const fields = {};
   let file = null;
+  const colorFiles = [];
+  const defaultFiles = [];
   let cursor = req.body.indexOf(delimiter) + delimiter.length;
   while (cursor >= delimiter.length) {
     if (req.body.subarray(cursor, cursor + 2).toString() === "--") break;
@@ -74,16 +78,86 @@ const parseBody = (req) => {
         const mime = (
           header.match(/content-type:\s*([^\r\n]+)/i)?.[1] || ""
         ).toLowerCase();
-        file = {
+        const uploaded = {
           buffer: data,
           mime,
           originalName: path.basename(disposition[2]).slice(0, 255),
         };
+        const colorMatch = disposition[1].match(/^color_image_(\d+)$/);
+        if (colorMatch) colorFiles.push({ ...uploaded, color_id: Number(colorMatch[1]) });
+        else if (disposition[1] === "image") { if (!file) file = uploaded; defaultFiles.push(uploaded); }
       } else fields[disposition[1]] = data.toString("utf8");
     }
     cursor = next + delimiter.length;
   }
-  return { fields, file };
+  return { fields, file, colorFiles, defaultFiles };
+};
+
+const parseVariants = (value, colorIds, fallbackPrice, fallbackStock) => {
+  let variants = value;
+  if (typeof value === "string") {
+    try { variants = JSON.parse(value); }
+    catch { throw Object.assign(new Error("Enter valid color variant details"), { status: 400 }); }
+  }
+  if (variants === undefined || variants === null) {
+    return colorIds.map((color_id) => ({ color_id, price: fallbackPrice, stock_status: fallbackStock }));
+  }
+  if (!Array.isArray(variants)) throw Object.assign(new Error("Enter valid color variant details"), { status: 400 });
+  const mapped = new Map(variants.map((variant) => [Number(variant.color_id), variant]));
+  if (mapped.size !== colorIds.length || colorIds.some((id) => !mapped.has(id)))
+    throw Object.assign(new Error("Every selected color must have variant details"), { status: 400 });
+  return colorIds.map((color_id) => {
+    const variant = mapped.get(color_id);
+    const price = Number(variant.price);
+    const stock_status = String(variant.stock_status || fallbackStock).toUpperCase();
+    if (!Number.isFinite(price) || price < 0 || !stockStatuses.includes(stock_status))
+      throw Object.assign(new Error("Each color needs a valid price and stock status"), { status: 400 });
+    const status = String(variant.status || "DRAFT").toUpperCase();
+    if (!variantStatuses.includes(status)) throw Object.assign(new Error("Each color needs a valid Active or Draft status"), { status: 400 });
+    return { color_id, price, stock_status, status };
+  });
+};
+
+const parseColorIds = (value, required = false) => {
+  let parsed = value;
+  if (typeof value === "string") {
+    try { parsed = JSON.parse(value); }
+    catch { throw Object.assign(new Error("Select valid sofa colors"), { status: 400 }); }
+  }
+  if (parsed === undefined && !required) return null;
+  if (!Array.isArray(parsed)) throw Object.assign(new Error("Select valid sofa colors"), { status: 400 });
+  const ids = [...new Set(parsed.map(Number))];
+  if (ids.some((id) => !Number.isSafeInteger(id) || id < 1) || (required && ids.length === 0)) {
+    throw Object.assign(new Error("Select at least one valid sofa color"), { status: 400 });
+  }
+  return ids;
+};
+
+const parseImageIds = (value) => {
+  if (value === undefined || value === null || value === "") return [];
+  let parsed = value;
+  if (typeof value === "string") {
+    try { parsed = JSON.parse(value); }
+    catch { throw Object.assign(new Error("Select valid images to remove"), { status: 400 }); }
+  }
+  if (!Array.isArray(parsed)) throw Object.assign(new Error("Select valid images to remove"), { status: 400 });
+  const ids = [...new Set(parsed.map(Number))];
+  if (ids.some((id) => !Number.isSafeInteger(id) || id < 1)) throw Object.assign(new Error("Select valid images to remove"), { status: 400 });
+  return ids;
+};
+
+const localImagePathFor = (storagePath) => {
+  const prefix = "/uploads/sofa-management/images/";
+  if (!String(storagePath || "").startsWith(prefix)) return null;
+  const directory = path.resolve(imageDirectory);
+  const candidate = path.resolve(directory, path.basename(storagePath));
+  return path.dirname(candidate) === directory ? candidate : null;
+};
+
+const validateColorIds = async (colorIds, transaction) => {
+  if (colorIds === null) return;
+  const colors = await Color.findAll({ where: { id: colorIds, is_active: true }, attributes: ["id"], transaction });
+  if (colors.length !== colorIds.length) throw Object.assign(new Error("One or more selected colors are unavailable"), { status: 400 });
 };
 
 const getUploaderId = async (transaction) => {
@@ -213,7 +287,41 @@ const saveImage = async (sofa, fields, uploadedFile, transaction) => {
   }
 };
 
+const saveColorImages = async (sofa, colorFiles, colorIds, transaction) => {
+  if (colorFiles.length > 20) throw Object.assign(new Error("Upload no more than 20 color images at once"), { status: 413 });
+  const paths = [];
+  for (const [index, uploadedFile] of colorFiles.entries()) {
+    if (uploadedFile.color_id !== null && !colorIds.includes(uploadedFile.color_id)) throw Object.assign(new Error("An image belongs to an unselected color"), { status: 400 });
+    const type = imageTypes[uploadedFile.mime];
+    if (!type || !type.signature(uploadedFile.buffer)) throw Object.assign(new Error("Upload a valid JPEG, PNG, GIF, or WebP image"), { status: 400 });
+    if (uploadedFile.buffer.length > 5 * 1024 * 1024) throw Object.assign(new Error("Each image must be 5 MB or smaller"), { status: 413 });
+    const storedName = `${crypto.randomUUID()}${type.extension}`;
+    const localPath = path.join(imageDirectory, storedName);
+    await fs.mkdir(imageDirectory, { recursive: true });
+    await fs.writeFile(localPath, uploadedFile.buffer, { flag: "wx" });
+    paths.push(localPath);
+    const checksum = crypto.createHash("sha256").update(uploadedFile.buffer).digest("hex");
+    const fileRecord = await File.create({
+      stored_name: storedName, original_name: uploadedFile.originalName || storedName,
+      storage_path: `/uploads/sofa-management/images/${storedName}`, mime_type: uploadedFile.mime,
+      size_bytes: uploadedFile.buffer.length, checksum_sha256: checksum, category: "PRODUCT_IMAGE",
+      entity_type: "SOFA_MODEL", entity_id: sofa.id, visibility: "PUBLIC",
+      uploaded_by: await getUploaderId(transaction),
+    }, { transaction });
+    const existingCount = await SofaImage.count({ where: { sofa_model_id: sofa.id, color_id: uploadedFile.color_id }, transaction });
+    await SofaImage.create({ sofa_model_id: sofa.id, color_id: uploadedFile.color_id, file_id: fileRecord.id, is_primary: false, sort_order: existingCount + index }, { transaction });
+  }
+  return paths;
+};
+
 const include = [
+  {
+    model: Color,
+    as: "Colors",
+    attributes: ["id", "name", "hex_code"],
+    through: { attributes: ["price", "stock_status"] },
+    required: false,
+  },
   {
     model: SofaConfiguration,
     as: "Configurations",
@@ -223,7 +331,7 @@ const include = [
   {
     model: SofaImage,
     as: "Images",
-    attributes: ["id", "is_primary", "sort_order"],
+    attributes: ["id", "color_id", "is_primary", "sort_order"],
     required: false,
     separate: true,
     order: [
@@ -252,11 +360,32 @@ const modelCode = () => `SF-${Date.now().toString(36).toUpperCase()}`;
 const present = (sofa) => {
   const result = sofa.toJSON();
   result.configuration_count = result.Configurations?.length || 0;
-  result.image_url =
-    result.Images?.find((image) => image.is_primary)?.FileId?.storage_path ||
-    result.Images?.[0]?.FileId?.storage_path ||
-    null;
+  result.color_ids = (result.Colors || []).map((color) => color.id);
+  const defaultImages = (result.Images || []).filter((image) => image.color_id == null);
+  result.image_url = defaultImages.find((image) => image.is_primary)?.FileId?.storage_path || defaultImages[0]?.FileId?.storage_path || null;
+  result.default_images = defaultImages.map((image) => ({ id: image.id, url: image.FileId?.storage_path || null }));
+  result.color_variants = (result.Colors || []).map((color) => ({
+    color_id: color.id,
+    price: color.SofaColor?.price ?? result.starting_price,
+    stock_status: color.SofaColor?.stock_status || result.stock_status,
+    status: color.SofaColor?.status || "DRAFT",
+    images: (result.Images || []).filter((image) => Number(image.color_id) === Number(color.id)).map((image) => ({ id: image.id, url: image.FileId?.storage_path || null })),
+  }));
   return result;
+};
+
+exports.listColors = async (_req, res) => {
+  try {
+    const colors = await Color.findAll({
+      where: { is_active: true },
+      attributes: ["id", "name", "hex_code"],
+      order: [["name", "ASC"]],
+    });
+    res.json({ success: true, data: colors });
+  } catch (error) {
+    console.error("List sofa colors error:", error);
+    res.status(500).json({ success: false, message: "Failed to retrieve colors" });
+  }
 };
 
 exports.list = async (req, res) => {
@@ -313,15 +442,21 @@ exports.create = async (req, res) => {
       .status(error.status || 400)
       .json({ success: false, message: error.message });
   }
-  const { fields, file } = parsed;
+  const { fields, file, colorFiles, defaultFiles } = parsed;
+  if (defaultFiles.length + colorFiles.length > 20) return res.status(413).json({ success: false, message: "Upload no more than 20 images per sofa" });
   const name = String(fields.name || "").trim();
   const sofaType = String(fields.sofa_type || "").toUpperCase();
   const price = Number(fields.starting_price);
+  const stockStatus = String(fields.stock_status || "IN_STOCK").toUpperCase();
+  let colorIds;
+  try { colorIds = parseColorIds(fields.color_ids) || []; }
+  catch (error) { return res.status(error.status || 400).json({ success: false, message: error.message }); }
   if (
     !name ||
     !sofaTypes.includes(sofaType) ||
     !Number.isFinite(price) ||
-    price < 0
+    price < 0 ||
+    !stockStatuses.includes(stockStatus)
   ) {
     return res
       .status(400)
@@ -331,9 +466,14 @@ exports.create = async (req, res) => {
           "Name, valid sofa type, and a non-negative starting price are required",
       });
   }
+  let variants;
+  try { variants = parseVariants(fields.color_variants, colorIds, price, stockStatus); }
+  catch (error) { return res.status(error.status || 400).json({ success: false, message: error.message }); }
   let localImagePath = null;
+  let colorImagePaths = [];
   const transaction = await db.sequelize.transaction();
   try {
+    await validateColorIds(colorIds, transaction);
     const baseSlug = slugify(fields.slug || name);
     let slug = baseSlug;
     let suffix = 2;
@@ -346,6 +486,7 @@ exports.create = async (req, res) => {
         sofa_type: sofaType,
         description: String(fields.description || "").trim() || null,
         starting_price: price,
+        stock_status: stockStatus,
         slug,
         status: statuses.includes(String(fields.status || "").toUpperCase())
           ? String(fields.status).toUpperCase()
@@ -356,9 +497,12 @@ exports.create = async (req, res) => {
       },
       { transaction },
     );
+    if (variants.length) await SofaColor.bulkCreate(variants.map((variant) => ({ sofa_model_id: sofa.id, ...variant })), { transaction });
     localImagePath = await saveImage(sofa, fields, file, transaction);
+    colorImagePaths = await saveColorImages(sofa, [...defaultFiles.slice(1).map((uploaded) => ({ ...uploaded, color_id: null })), ...colorFiles], colorIds, transaction);
     await transaction.commit();
     localImagePath = null;
+    colorImagePaths = [];
     const created = await SofaModel.findByPk(sofa.id, { include });
     res
       .status(201)
@@ -370,6 +514,7 @@ exports.create = async (req, res) => {
   } catch (error) {
     if (!transaction.finished) await transaction.rollback();
     if (localImagePath) await fs.unlink(localImagePath).catch(() => {});
+    await Promise.all(colorImagePaths.map((imagePath) => fs.unlink(imagePath).catch(() => {})));
     console.error("Create sofa error:", error);
     res
       .status(error.status || 500)
@@ -389,13 +534,26 @@ exports.update = async (req, res) => {
       .status(error.status || 400)
       .json({ success: false, message: error.message });
   }
-  const { fields, file } = parsed;
+  const { fields, file, colorFiles, defaultFiles } = parsed;
+  if (defaultFiles.length + colorFiles.length > 20) return res.status(413).json({ success: false, message: "Upload no more than 20 images per sofa" });
+  let removeImageIds;
+  try { removeImageIds = parseImageIds(fields.remove_image_ids); }
+  catch (error) { return res.status(error.status || 400).json({ success: false, message: error.message }); }
   const updates = {};
   if (fields.name !== undefined) updates.name = String(fields.name).trim();
   if (fields.sofa_type !== undefined)
     updates.sofa_type = String(fields.sofa_type).toUpperCase();
   if (fields.starting_price !== undefined)
     updates.starting_price = Number(fields.starting_price);
+  if (fields.stock_status !== undefined)
+    updates.stock_status = String(fields.stock_status).toUpperCase();
+  let colorIds;
+  try { colorIds = parseColorIds(fields.color_ids); }
+  catch (error) { return res.status(error.status || 400).json({ success: false, message: error.message }); }
+  let variants;
+  try {
+    if (colorIds !== null) variants = parseVariants(fields.color_variants, colorIds, Number(fields.starting_price), String(fields.stock_status || "IN_STOCK").toUpperCase());
+  } catch (error) { return res.status(error.status || 400).json({ success: false, message: error.message }); }
   if (fields.description !== undefined)
     updates.description = String(fields.description).trim() || null;
   if (fields.status !== undefined)
@@ -411,6 +569,7 @@ exports.update = async (req, res) => {
     (updates.starting_price !== undefined &&
       (!Number.isFinite(updates.starting_price) ||
         updates.starting_price < 0)) ||
+    (updates.stock_status !== undefined && !stockStatuses.includes(updates.stock_status)) ||
     (updates.status !== undefined && !statuses.includes(updates.status)) ||
     (updates.warranty_months !== undefined &&
       (!Number.isInteger(updates.warranty_months) ||
@@ -424,16 +583,21 @@ exports.update = async (req, res) => {
       });
   }
   let localImagePath = null;
+  let colorImagePaths = [];
+  let removedImagePaths = [];
   const transaction = await db.sequelize.transaction();
   try {
     const sofa = await SofaModel.findOne({
       where: { id: req.params.id, deleted_at: null },
       transaction,
     });
-    if (!sofa)
+    if (!sofa) {
+      await transaction.rollback();
       return res
         .status(404)
         .json({ success: false, message: "Sofa model not found" });
+    }
+    await validateColorIds(colorIds, transaction);
     if (updates.name && updates.name !== sofa.name) {
       const baseSlug = slugify(updates.name);
       let slug = baseSlug;
@@ -448,18 +612,43 @@ exports.update = async (req, res) => {
       updates.slug = slug;
     }
     await sofa.update(updates, { transaction });
+    if (removeImageIds.length) {
+      const imagesToRemove = await SofaImage.findAll({
+        where: { id: removeImageIds, sofa_model_id: sofa.id },
+        attributes: ["id", "file_id"],
+        include: [{ model: File, as: "FileId", attributes: ["id", "storage_path"], required: false }],
+        transaction,
+      });
+      if (imagesToRemove.length !== removeImageIds.length) {
+        throw Object.assign(new Error("One or more images no longer belong to this sofa. Refresh and try again."), { status: 409 });
+      }
+      const imageIds = imagesToRemove.map((image) => image.id);
+      const fileIds = imagesToRemove.map((image) => image.file_id);
+      removedImagePaths = imagesToRemove.map((image) => localImagePathFor(image.FileId?.storage_path)).filter(Boolean);
+      if (imageIds.length) await SofaImage.destroy({ where: { id: { [Op.in]: imageIds }, sofa_model_id: sofa.id }, force: true, transaction });
+      if (fileIds.length) await File.update({ deleted_at: new Date() }, { where: { id: fileIds }, transaction });
+    }
+    if (colorIds !== null) {
+      await SofaColor.destroy({ where: { sofa_model_id: sofa.id }, transaction });
+      if (colorIds.length) await SofaColor.bulkCreate(variants.map((variant) => ({ sofa_model_id: sofa.id, ...variant })), { transaction });
+    }
     localImagePath = await saveImage(sofa, fields, file, transaction);
+    colorImagePaths = await saveColorImages(sofa, [...defaultFiles.slice(file ? 1 : 0).map((uploaded) => ({ ...uploaded, color_id: null })), ...colorFiles], colorIds || [], transaction);
     await transaction.commit();
     localImagePath = null;
+    colorImagePaths = [];
+    await Promise.all(removedImagePaths.map((imagePath) => fs.unlink(imagePath).catch(() => {})));
     const updated = await SofaModel.findByPk(sofa.id, { include });
     res.json({
       success: true,
       message: "Sofa model updated successfully",
+      removed_image_count: removeImageIds.length,
       data: present(updated),
     });
   } catch (error) {
     if (!transaction.finished) await transaction.rollback();
     if (localImagePath) await fs.unlink(localImagePath).catch(() => {});
+    await Promise.all(colorImagePaths.map((imagePath) => fs.unlink(imagePath).catch(() => {})));
     console.error("Update sofa error:", error);
     res
       .status(error.status || 500)

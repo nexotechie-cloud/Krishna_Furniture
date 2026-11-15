@@ -18,7 +18,7 @@ module.exports = (sequelize, DataTypes, Sequelize) => {
     "tax_amount": { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
     "coupon_id": { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     "payment_status": { type: DataTypes.ENUM("PENDING", "PARTIAL", "PAID", "REFUNDED"), allowNull: false, defaultValue: "PENDING" },
-    "order_status": { type: DataTypes.ENUM("NEW", "AWAITING_ADVANCE", "CONFIRMED", "IN_PRODUCTION", "READY_FOR_DISPATCH", "DELIVERED", "CANCELLED"), allowNull: false, defaultValue: "NEW" },
+    "order_status": { type: DataTypes.ENUM("NEW", "AWAITING_ADVANCE", "CONFIRMED", "IN_PRODUCTION", "READY_FOR_DISPATCH", "DISPATCHED", "DELIVERED", "CANCELLED"), allowNull: false, defaultValue: "NEW" },
     "expected_delivery_date": { type: DataTypes.DATEONLY, allowNull: true },
     "cancel_reason": { type: DataTypes.STRING(255), allowNull: true },
     "created_by": { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },

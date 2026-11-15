@@ -39,6 +39,7 @@ if (db.FileRoleAccess && db.User) db.FileRoleAccess.belongsTo(db.User, { foreign
 if (db.Color && db.ColorGroup) db.Color.belongsTo(db.ColorGroup, { foreignKey: 'color_group_id', as: 'ColorGroupId', constraints: false });
 if (db.SofaModel && db.User) db.SofaModel.belongsTo(db.User, { foreignKey: 'created_by', as: 'CreatedBy', constraints: false });
 if (db.SofaImage && db.SofaModel) db.SofaImage.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });
+if (db.SofaImage && db.Color) db.SofaImage.belongsTo(db.Color, { foreignKey: 'color_id', as: 'ColorId', constraints: false });
 if (db.SofaModel && db.SofaImage) db.SofaModel.hasMany(db.SofaImage, { foreignKey: 'sofa_model_id', as: 'Images', constraints: false });
 if (db.SofaImage && db.File) db.SofaImage.belongsTo(db.File, { foreignKey: 'file_id', as: 'FileId', constraints: false });
 if (db.SofaConfiguration && db.SofaModel) db.SofaConfiguration.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });
@@ -48,6 +49,8 @@ if (db.SofaConfiguration && db.Quality) db.SofaConfiguration.belongsTo(db.Qualit
 if (db.SofaConfiguration && db.Size) db.SofaConfiguration.belongsTo(db.Size, { foreignKey: 'size_id', as: 'SizeId', constraints: false });
 if (db.SofaColor && db.SofaModel) db.SofaColor.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });
 if (db.SofaColor && db.Color) db.SofaColor.belongsTo(db.Color, { foreignKey: 'color_id', as: 'ColorId', constraints: false });
+if (db.SofaModel && db.Color && db.SofaColor) db.SofaModel.belongsToMany(db.Color, { through: db.SofaColor, foreignKey: 'sofa_model_id', otherKey: 'color_id', as: 'Colors', constraints: false });
+if (db.Color && db.SofaModel && db.SofaColor) db.Color.belongsToMany(db.SofaModel, { through: db.SofaColor, foreignKey: 'color_id', otherKey: 'sofa_model_id', as: 'SofaModels', constraints: false });
 if (db.Mattress && db.MattressCategory) db.Mattress.belongsTo(db.MattressCategory, { foreignKey: 'category_id', as: 'CategoryId', constraints: false });
 if (db.Mattress && db.Size) db.Mattress.belongsTo(db.Size, { foreignKey: 'size_id', as: 'SizeId', constraints: false });
 if (db.Mattress && db.Variant) db.Mattress.belongsTo(db.Variant, { foreignKey: 'variant_id', as: 'VariantId', constraints: false });
@@ -87,6 +90,7 @@ if (db.OrderStatusHistory && db.Order) db.OrderStatusHistory.belongsTo(db.Order,
 if (db.Order && db.OrderStatusHistory) db.Order.hasMany(db.OrderStatusHistory, { foreignKey: 'order_id', as: 'StatusHistory', constraints: false });
 if (db.OrderStatusHistory && db.User) db.OrderStatusHistory.belongsTo(db.User, { foreignKey: 'changed_by', as: 'ChangedBy', constraints: false });
 if (db.ProductionOrder && db.OrderItem) db.ProductionOrder.belongsTo(db.OrderItem, { foreignKey: 'order_item_id', as: 'OrderItemId', constraints: false });
+if (db.ProductionOrder && db.ProductionStageLog) db.ProductionOrder.hasMany(db.ProductionStageLog, { foreignKey: 'production_order_id', as: 'Logs', constraints: false });
 if (db.ProductionOrder && db.ProductionStage) db.ProductionOrder.belongsTo(db.ProductionStage, { foreignKey: 'production_stage_id', as: 'ProductionStageId', constraints: false });
 if (db.ProductionOrder && db.ProductionTeam) db.ProductionOrder.belongsTo(db.ProductionTeam, { foreignKey: 'production_team_id', as: 'ProductionTeamId', constraints: false });
 if (db.ProductionStageLog && db.ProductionOrder) db.ProductionStageLog.belongsTo(db.ProductionOrder, { foreignKey: 'production_order_id', as: 'ProductionOrderId', constraints: false });
@@ -151,6 +155,15 @@ if (db.AdminCustomization && db.User) db.AdminCustomization.belongsTo(db.User, {
 if (db.ReviewImage && db.Review) db.ReviewImage.belongsTo(db.Review, { foreignKey: 'review_id', as: 'ReviewId', constraints: false });
 if (db.ReviewImage && db.File) db.ReviewImage.belongsTo(db.File, { foreignKey: 'file_id', as: 'FileId', constraints: false });
 if (db.Review && db.ReviewImage) db.Review.hasMany(db.ReviewImage, { foreignKey: 'review_id', as: 'Images', constraints: false });
+if (db.Employee && db.User) db.Employee.belongsTo(db.User, { foreignKey: 'user_id', as: 'UserId', constraints: false });
+if (db.Employee && db.EmployeeAttendance) db.Employee.hasMany(db.EmployeeAttendance, { foreignKey: 'employee_id', as: 'Attendance', constraints: false });
+if (db.EmployeeAttendance && db.Employee) db.EmployeeAttendance.belongsTo(db.Employee, { foreignKey: 'employee_id', as: 'EmployeeId', constraints: false });
+if (db.EmployeeAttendance && db.User) db.EmployeeAttendance.belongsTo(db.User, { foreignKey: 'approved_by', as: 'ApprovedBy', constraints: false });
+if (db.Employee && db.EmployeeSalaryIncrement) db.Employee.hasMany(db.EmployeeSalaryIncrement, { foreignKey: 'employee_id', as: 'SalaryIncrements', constraints: false });
+if (db.EmployeeSalaryIncrement && db.Employee) db.EmployeeSalaryIncrement.belongsTo(db.Employee, { foreignKey: 'employee_id', as: 'EmployeeId', constraints: false });
+if (db.EmployeeSalaryIncrement && db.User) db.EmployeeSalaryIncrement.belongsTo(db.User, { foreignKey: 'updated_by', as: 'UpdatedBy', constraints: false });
+if (db.Employee && db.EmployeeMonthlySalary) db.Employee.hasMany(db.EmployeeMonthlySalary, { foreignKey: 'employee_id', as: 'MonthlySalaries', constraints: false });
+if (db.EmployeeMonthlySalary && db.Employee) db.EmployeeMonthlySalary.belongsTo(db.Employee, { foreignKey: 'employee_id', as: 'EmployeeId', constraints: false });
 
 db.sequelize = sequelize;
 db.Sequelize = Sequelize;
