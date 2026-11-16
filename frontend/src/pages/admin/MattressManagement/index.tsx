@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from '
 import { useMattresses } from './hooks/useMattresses';
 import { mattressService, type MattressPayload, type MattressRecord } from './services/mattressService';
 import './MattressManagement.css';
+import { useToast } from '../../../components/common/Toast';
 
 type DialogMode = 'add' | 'edit' | 'view' | null;
 const CATEGORY_OPTIONS = ['Latex', 'Memory Foam', 'Orthopedic', 'Hybrid'];
@@ -20,6 +21,8 @@ const stockLabel: Record<MattressRecord['stock_status'], string> = {
 };
 
 export default function MattressManagement() {
+  const toast = useToast();
+
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All categories');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -30,7 +33,6 @@ export default function MattressManagement() {
   const [nextCode, setNextCode] = useState('Generating…');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState('');
   const [confirm, setConfirm] = useState<{ type: 'status' | 'delete'; row: MattressRecord } | null>(null);
   const [imagePreview, setImagePreview] = useState('');
 
@@ -71,11 +73,17 @@ export default function MattressManagement() {
       if (dialog === 'edit' && selected) await update(selected.id, payload);
       else await create(payload);
       setDialog(null);
-      setNotice(dialog === 'edit' ? 'Mattress updated successfully.' : 'Mattress added successfully.');
-    } catch (err) { setFormError(messageOf(err)); }
+
+      toast.success(
+        dialog === 'edit'
+          ? 'Mattress updated successfully.'
+          : 'Mattress added successfully.'
+      );
+    } catch (err) {
+      toast.error(messageOf(err));
+    }
     finally { setSaving(false); }
   };
-
   const onImageFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -91,13 +99,13 @@ export default function MattressManagement() {
     try {
       if (confirm.type === 'status') {
         await setStatusFor(confirm.row.id, confirm.row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE');
-        setNotice('Mattress status updated successfully.');
+        toast.info('Mattress status updated successfully.');
       } else {
         await remove(confirm.row.id);
-        setNotice('Mattress archived successfully.');
+        toast.warning('Mattress deleted successfully.');
       }
       setConfirm(null);
-    } catch (e) { setNotice(messageOf(e)); setConfirm(null); }
+    } catch (e) { toast.error(messageOf(e)); setConfirm(null); }
   };
 
   return <section className="mattress-management">
@@ -105,7 +113,6 @@ export default function MattressManagement() {
       <div><h1>Mattress management</h1><p>Manage mattress products, variants, stock, pricing, and availability.</p></div>
       <button className="mm-add-button" onClick={() => void openDialog('add')}>Add mattress <span>＋</span></button>
     </div>
-    {notice && <div className="mm-notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss">×</button></div>}
     <section className="mm-list-card">
       <div className="mm-list-toolbar">
         <label className="mm-search"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search product ID, name, or variant..." /></label>
@@ -115,25 +122,25 @@ export default function MattressManagement() {
         </div>
       </div>
       {error ? <div className="mm-empty"><p>{error}</p><button className="mm-outline-button" onClick={() => void refresh()}>Retry</button></div> :
-      <div className="mm-table-scroll"><table className="mm-table">
-        <thead><tr><th>Product</th><th>Product ID</th><th>Category</th><th>Size</th><th>Variant</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>
-          {loading ? <tr><td colSpan={9} className="mm-empty">Loading mattresses…</td></tr> :
-          filtered.length === 0 ? <tr><td colSpan={9} className="mm-empty">No mattresses found.</td></tr> :
-          filtered.map(row => <tr key={row.id}>
-            <td><div className="mm-product-cell">{row.image_url ? <img src={row.image_url} alt="" /> : <span className="mm-product-fallback">M</span>}<strong>{row.name}</strong></div></td>
-            <td>{row.product_code}</td><td>{row.CategoryId?.name || '—'}</td><td>{row.SizeId?.name || '—'}</td><td>{row.VariantId?.name || '—'}</td>
-            <td><strong>{money(row.price)}</strong></td><td><span className={`mm-pill ${row.stock_status.toLowerCase()}`}>{stockLabel[row.stock_status]}</span></td>
-            <td><span className={`mm-pill ${row.status === 'ACTIVE' ? 'active' : 'inactive'}`}>{row.status === 'ACTIVE' ? 'Active' : 'Inactive'}</span></td>
-            <td><div className="mm-row-actions">
-              <button title="View" aria-label="View" onClick={() => void openDialog('view', row)}>⌕</button>
-              <button title="Edit" aria-label="Edit" onClick={() => void openDialog('edit', row)}>✎</button>
-              <button className="mm-action-text" onClick={() => setConfirm({ type: 'status', row })}>{row.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</button>
-              <button className="mm-action-text delete" onClick={() => setConfirm({ type: 'delete', row })}>Delete</button>
-            </div></td>
-          </tr>)}
-        </tbody>
-      </table></div>}
+        <div className="mm-table-scroll"><table className="mm-table">
+          <thead><tr><th>Product</th><th>Product ID</th><th>Category</th><th>Size</th><th>Variant</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            {loading ? <tr><td colSpan={9} className="mm-empty">Loading mattresses…</td></tr> :
+              filtered.length === 0 ? <tr><td colSpan={9} className="mm-empty">No mattresses found.</td></tr> :
+                filtered.map(row => <tr key={row.id}>
+                  <td><div className="mm-product-cell">{row.image_url ? <img src={row.image_url} alt="" /> : <span className="mm-product-fallback">M</span>}<strong>{row.name}</strong></div></td>
+                  <td>{row.product_code}</td><td>{row.CategoryId?.name || '—'}</td><td>{row.SizeId?.name || '—'}</td><td>{row.VariantId?.name || '—'}</td>
+                  <td><strong>{money(row.price)}</strong></td><td><span className={`mm-pill ${row.stock_status.toLowerCase()}`}>{stockLabel[row.stock_status]}</span></td>
+                  <td><span className={`mm-pill ${row.status === 'ACTIVE' ? 'active' : 'inactive'}`}>{row.status === 'ACTIVE' ? 'Active' : 'Inactive'}</span></td>
+                  <td><div className="mm-row-actions">
+                    <button title="View" aria-label="View" onClick={() => void openDialog('view', row)}>⌕</button>
+                    <button title="Edit" aria-label="Edit" onClick={() => void openDialog('edit', row)}>✎</button>
+                    <button className="mm-action-text" onClick={() => setConfirm({ type: 'status', row })}>{row.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</button>
+                    <button className="mm-action-text delete" onClick={() => setConfirm({ type: 'delete', row })}>Delete</button>
+                  </div></td>
+                </tr>)}
+          </tbody>
+        </table></div>}
       <footer className="mm-list-footer"><span>Showing {filtered.length} of {records.length} mattresses</span><span>Inventory changes are saved to the database.</span></footer>
     </section>
 
