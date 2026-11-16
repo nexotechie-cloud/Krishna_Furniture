@@ -1,1 +1,10 @@
-const express=require('express');const c=require('../controllers/variantController');const router=express.Router();router.get('/',c.list);router.get('/:id',c.getById);router.post('/',c.create);router.put('/:id',c.update);router.patch('/:id/status',c.setStatus);module.exports=router;
+const express = require("express");
+const c = require("../controllers/variantController");
+const router = express.Router();
+router.get("/", c.list);
+router.get("/:id", c.getById);
+router.post("/", c.create);
+router.put("/:id", c.update);
+router.patch("/:id/status", c.setStatus);
+router.delete("/:id", c.deleteById);
+module.exports = router;
