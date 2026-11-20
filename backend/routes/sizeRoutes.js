@@ -6,4 +6,5 @@ router.get('/:id',c.getById);
 router.post('/',c.create);
 router.put('/:id',c.update);
 router.patch('/:id/status',c.setStatus);
+router.delete('/:id',c.deleteById);
 module.exports=router;
