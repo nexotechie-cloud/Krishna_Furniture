@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useMattresses } from './hooks/useMattresses';
 import { mattressService, type MattressPayload, type MattressRecord } from './services/mattressService';
 import './MattressManagement.css';
