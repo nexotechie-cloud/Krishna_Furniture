@@ -1,5 +1,10 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 
+interface SidebarProps {
+  isOpen: boolean;
+  onNavigate: () => void;
+}
+
 interface MenuItem {
   to: string;
   label: string;
@@ -49,7 +54,7 @@ const menuGroups: MenuGroup[] = [
   },
 ];
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen, onNavigate }: SidebarProps) => {
   const navigate = useNavigate();
 
   const handleScreenClick = (toPath: string) => {
@@ -57,7 +62,7 @@ const Sidebar = () => {
   };
 
   return (
-    <aside className="admin-sidebar">
+    <aside id="admin-navigation" className={`admin-sidebar${isOpen ? ' is-open' : ''}`} aria-label="Admin navigation">
       {/* Brand */}
       <div className="sidebar-brand">
         <div className="brand-logo">K</div>
@@ -86,6 +91,7 @@ const Sidebar = () => {
                   e.stopPropagation();
                   e.preventDefault();
                   handleScreenClick(item.to);
+                  onNavigate();
                 }}
               >
                 <span className="sidebar-icon">{item.icon}</span>

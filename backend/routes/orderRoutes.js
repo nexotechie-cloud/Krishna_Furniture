@@ -1,0 +1,10 @@
+'use strict';
+const express = require('express');
+const controller = require('../controllers/orderController');
+const router = express.Router();
+router.get('/', controller.list);
+router.get('/:id', controller.getOne);
+router.patch('/:id', controller.update);
+router.patch('/:id/delivery', controller.updateDelivery);
+router.patch('/:id/production/:productionOrderId', controller.updateProduction);
+module.exports = router;
