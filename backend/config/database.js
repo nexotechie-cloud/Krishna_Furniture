@@ -32,7 +32,7 @@ module.exports = {
     port: Number(process.env.DB_PORT || 3306),
     dialect: 'mysql',
     logging: false,
-    // dialectOptions: { charset: 'utf8mb4' }
-    dialectOptions: { charset: 'utf8mb4', ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } },
+    dialectOptions: { charset: 'utf8mb4' }
+    // dialectOptions: { charset: 'utf8mb4', ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } },
   }
 };
