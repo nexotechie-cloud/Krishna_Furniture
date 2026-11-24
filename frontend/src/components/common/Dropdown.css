@@ -1,0 +1,93 @@
+.dd {
+  position: relative;
+  display: inline-block;
+  min-width: 0;
+}
+.dd-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #dce4de;
+  border-radius: 8px;
+  background: #fff;
+  color: #17211d;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.dd-trigger:hover {
+  border-color: #9eb4a7;
+}
+.dd-trigger:focus-visible,
+.dd-trigger[aria-expanded="true"] {
+  outline: 0;
+  border-color: #7c9a8d;
+  box-shadow: 0 0 0 3px rgba(49, 92, 74, 0.08);
+}
+.dd-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.dd-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd-chevron {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: #718078;
+  transition: transform 0.15s ease;
+}
+.dd-trigger[aria-expanded="true"] .dd-chevron {
+  transform: rotate(180deg);
+}
+.dd-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  width: 100%;
+  min-width: 150px;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  border: 1px solid #dce4de;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(23, 33, 29, 0.12);
+  box-sizing: border-box;
+}
+.dd-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 6px;
+  color: #334239;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dd-option.is-active {
+  background: #f1f5f2;
+}
+.dd-option.is-selected {
+  color: #315c4a;
+  font-weight: 600;
+}
+.dd-check {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  color: #315c4a;
+}

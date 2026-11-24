@@ -13,6 +13,15 @@ const shape = (x) => ({
 });
 function err(res, e) {
   if (
+    e.name === "SequelizeForeignKeyConstraintError" ||
+    e.original?.code === "ER_ROW_IS_REFERENCED_2"
+  )
+    return res.status(409).json({
+      success: false,
+      message:
+        "This variant is used in products or prices. Deactivate it instead of deleting.",
+    });
+  if (
     e.name === "SequelizeUniqueConstraintError" ||
     e.original?.code === "ER_DUP_ENTRY"
   )

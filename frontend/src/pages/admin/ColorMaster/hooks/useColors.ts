@@ -12,6 +12,7 @@ export const useColors = (search: string, status: ColorStatusFilter) => {
   const [colors, setColors] = useState<ColorRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -46,6 +47,11 @@ export const useColors = (search: string, status: ColorStatusFilter) => {
     await refresh();
     return record;
   };
+  const deleteColorById = async (id: number) => {
+  await colorService.remove(id);
+  await refresh();
+  
+};
 
-  return { colors, loading, error, refresh, create, update, setStatusForColor };
+  return { colors, loading, error, refresh, create, update, setStatusForColor,deleteColorById  };
 };

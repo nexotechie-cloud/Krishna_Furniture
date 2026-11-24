@@ -9,5 +9,6 @@ router.post('/', colorController.createColor);
 router.get('/:id', colorController.getColorById);
 router.put('/:id', colorController.updateColor);
 router.patch('/:id/status', colorController.setColorStatus);
+router.delete('/:id', colorController.deleteColor);
 
 module.exports = router;

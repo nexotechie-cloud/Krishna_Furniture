@@ -41,5 +41,7 @@ export const colorService = {
   async setStatus(id: number, is_active: boolean) {
     const response = await api.patch<ApiResponse<ColorRecord>>(`/colors/${id}/status`, { is_active });
     return response.data.data;
+  }, async remove(id: number) {
+    await api.delete(`/colors/${id}`);
   },
 };
