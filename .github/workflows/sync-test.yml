@@ -15,8 +15,8 @@ jobs:
           fetch-depth: 0
       - name: Merge develop into test
         run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
+          git config user.name "M-Rameshkumar"
+          git config user.email "nexo.techie@gmail.com"
           git checkout test
           git merge origin/develop --no-edit
           git push origin test
