@@ -218,8 +218,6 @@ export default function MattressManagement() {
     }
   };
 
-  const selectedColor = colors.find((c) => c.id === form.color_id);
-
   return (
     <main className="mattress-management">
       <header className="mm-page-heading">
