@@ -1327,4 +1327,487 @@
   .color-master .cm-table.cm-table tbody td.cm-state-cell::before {
     content: none;
   }
+}/* Color Master: center the Status header and badge */
+@media (min-width: 561px) {
+  .cm-table thead th:nth-child(3),
+  .cm-table tbody td:nth-child(3) {
+    text-align: center;
+  }
+}
+/* ===== Bordered table look (desktop & tablet; phone cards unchanged) ===== */
+@media (min-width: 561px) {
+  .cm-toolbar {
+    border-bottom: 0;
+  }
+  .cm-table-wrap {
+    padding: 0 22px 22px;
+  }
+
+  .cm-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid #d5dfd8;
+    border-radius: 10px;
+  }
+
+  /* Header row */
+  .cm-table thead th {
+    height: 48px;
+    padding: 0 14px;
+    background: #eef3ef;
+    border-right: 1px solid #dce4de;
+    border-bottom: 1px solid #d5dfd8;
+    color: #3f5148;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  /* Body cells */
+  .cm-table tbody td {
+    padding: 10px 14px;
+    border-right: 1px solid #e3eae5;
+    border-bottom: 1px solid #e3eae5;
+  }
+  .cm-table thead th:first-child,
+  .cm-table tbody td:first-child {
+    padding-left: 14px;
+  }
+  .cm-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .cm-table thead th:last-child,
+  .cm-table tbody td:last-child {
+    border-right: 0;
+  }
+
+  /* One alignment rule: first column left, all others centered */
+  .cm-table thead th,
+  .cm-table tbody td {
+    text-align: center;
+    vertical-align: middle;
+  }
+  .cm-table thead th:first-child,
+  .cm-table tbody td:first-child {
+    text-align: left;
+  }
+  .cm-actions {
+    justify-content: center;
+  }
+
+  /* Loading / "No colors found" row */
+  .cm-table tbody td.cm-state-cell {
+    padding: 24px 14px;
+    text-align: center;
+    border-right: 0;
+  }
+
+  /* Row striping + hover */
+  .cm-table tbody tr:nth-child(even) td {
+    background: #fafcfb;
+  }
+  .cm-table tbody tr:hover td {
+    background: #f1f7f3;
+  }
+
+  /* Rounded corners */
+  .cm-table thead th:first-child {
+    border-top-left-radius: 9px;
+  }
+  .cm-table thead th:last-child {
+    border-top-right-radius: 9px;
+  }
+  .cm-table tbody tr:last-child td:first-child {
+    border-bottom-left-radius: 9px;
+  }
+  .cm-table tbody tr:last-child td:last-child {
+    border-bottom-right-radius: 9px;
+  }
+}/* Balanced column widths (desktop & tablet) */
+@media (min-width: 561px) {
+  /* Color Master and Variant Master (5 columns) */
+  .cm-table thead th:nth-child(1) { width: 26%; } /* Name */
+  .cm-table thead th:nth-child(2) { width: 18%; } /* Color code / Product type */
+  .cm-table thead th:nth-child(3) { width: 14%; } /* Status */
+  .cm-table thead th:nth-child(4) { width: 18%; } /* Last updated */
+  .cm-table thead th:nth-child(5) { width: 24%; } /* Actions */
+
+  /* Size Master (6 columns) */
+  .cm-table.is-size thead th:nth-child(1) { width: 22%; }
+  .cm-table.is-size thead th:nth-child(2) { width: 16%; } /* Dimensions */
+  .cm-table.is-size thead th:nth-child(3) { width: 14%; } /* Product type */
+  .cm-table.is-size thead th:nth-child(4) { width: 12%; } /* Status */
+  .cm-table.is-size thead th:nth-child(5) { width: 16%; } /* Last updated */
+  .cm-table.is-size thead th:nth-child(6) { width: 20%; } /* Actions */
+}/* ===== Mobile cards v3 ===== */
+@media (max-width: 560px) {
+  .cm-table-wrap {
+    padding: 12px;
+    overflow-x: visible;
+  }
+  .cm-table tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  /* one record = one card */
+  .cm-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid #e3eae5;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(23, 33, 29, 0.04);
+  }
+  .cm-table tbody tr:last-child {
+    border-bottom: 1px solid #e3eae5;
+  }
+
+  /* every cell = a small gray box with a label on top */
+  .color-master .cm-table.cm-table tbody tr > td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: #f5f8f6;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: #17211d;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .color-master .cm-table.cm-table tbody tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    color: #8a978f;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .color-master .cm-table.cm-table tbody tr > td .cm-color-name {
+    max-width: 100%;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  /* row 1: name + color code (or product type) */
+  .color-master .cm-table.cm-table tbody tr > td:first-child {
+    grid-column: 1 / span 2;
+    grid-row: 1;
+  }
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Color code"],
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Product type"] {
+    grid-column: 3 / span 2;
+    grid-row: 1;
+  }
+
+  /* row 2: status box, label left and pill right */
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Status"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Status"]::before {
+    margin-bottom: 0;
+  }
+
+  /* Size Master: dimensions on row 2, status moves to row 3 */
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Dimensions"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .color-master .cm-table.cm-table.is-size tbody tr > td[data-label="Status"] {
+    grid-row: 3;
+  }
+
+  /* last updated is hidden on phones */
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Last updated"] {
+    display: none;
+  }
+
+  /* action buttons: last row, full width */
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Actions"] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 4px;
+    padding: 12px 0 0;
+    border-top: 1px solid #edf0ed;
+    border-radius: 0;
+    background: none;
+  }
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Actions"]::before {
+    content: none;
+  }
+  .color-master .cm-table.cm-table.is-size tbody tr > td[data-label="Actions"] {
+    grid-row: 4;
+  }
+
+  .cm-actions {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .cm-actions > .cm-icon-button {
+    flex: 1;
+    width: auto;
+    height: 38px;
+  }
+  .cm-actions > .toggle-switch {
+    flex: none;
+  }
+
+  /* loading / "No ... found" message */
+  .color-master .cm-table.cm-table tbody tr > td.cm-state-cell {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    padding: 24px 8px;
+    background: none;
+    text-align: center;
+  }
+}
+/* Mobile: Status box = full width, same design as the other boxes */
+@media (max-width: 560px) {
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Status"] {
+    display: block;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    align-self: stretch;
+  }
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Status"]::before {
+    margin-bottom: 3px;
+  }
+}
+/* Mobile: Status box = full width, label left, pill right */
+@media (max-width: 560px) {
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Status"] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    align-self: stretch;
+    width: auto;
+  }
+  .color-master .cm-table.cm-table tbody tr > td[data-label="Status"]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0;
+  }
+
+  /* Size Master: Dimensions is row 2, so Status moves to row 3 */
+  .color-master .cm-table.cm-table.is-size tbody tr > td[data-label="Status"] {
+    grid-row: 3;
+  }
+}/* Status pill: clearer Active / Inactive */
+.cm-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.cm-status-pill::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.cm-status-pill.is-active {
+  background: #e4f5ea;
+  border-color: #bfe3cb;
+  color: #17803d;
+}
+.cm-status-pill.is-inactive {
+  background: #fdeceb;
+  border-color: #f4c7c3;
+  color: #c0372f;
+}
+
+@media (max-width: 560px) {
+  .cm-status-pill {
+    min-height: 30px;
+    font-size: 12px;
+  }
+}.cm-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 12px 0 10px;
+  border: 1px solid #dfe5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #2b3a32;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cm-status-pill::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.cm-status-pill.is-active {
+  background: #fff;
+  border-color: #dfe5e1;
+  color: #2b3a32;
+}
+.cm-status-pill.is-active::before {
+  background: #1fa055;
+  box-shadow: 0 0 0 3px rgba(31, 160, 85, 0.18); /* soft halo, optional */
+}
+.cm-status-pill.is-inactive {
+  background: #fff;
+  border-color: #dfe5e1;
+  color: #2b3a32;
+}
+.cm-status-pill.is-inactive::before {
+  background: #d64545;
+}@media (min-width: 561px) {
+  .cm-status-pill,
+  .cm-status-pill.is-active,
+  .cm-status-pill.is-inactive {
+    min-height: 26px;
+    padding: 0 12px 0 10px;
+    border: 0;
+    border-left: 3px solid;
+    border-radius: 0;
+    background: #f1f3f2;
+    color: #2b3a32;
+    font-weight: 500;
+  }
+  .cm-status-pill::before {
+    content: none;
+  }
+  .cm-status-pill.is-active {
+    border-left-color: #3f9a68;
+  }
+  .cm-status-pill.is-inactive {
+    border-left-color: #c9605a;
+  }
+}/* Status chip: same width for Active and Inactive */
+.cm-status-pill {
+  min-width: 88px;
+  justify-content: center;
+}
+/* Product type chip with icon (tinted) */
+.cm-type-pill,
+.cm-type-pill.is-sofa,
+.cm-type-pill.is-mattress {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 104px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.cm-type-pill svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.cm-type-pill.is-sofa {
+  background: #eaf0f8;
+  color: #2f5a8a;
+}
+.cm-type-pill.is-mattress {
+  background: #f7eee3;
+  color: #8a5a2f;
+}
+.cm-type-pill.is-sofa svg,
+.cm-type-pill.is-mattress svg {
+  color: inherit;
+}
+
+/* Phone card: plain icon + text, no chip */
+@media (max-width: 560px) {
+  .cm-type-pill,
+  .cm-type-pill.is-sofa,
+  .cm-type-pill.is-mattress {
+    justify-content: flex-start;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    background: none;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+/* ===== Desktop: slim, light Active / Inactive status chip ===== */
+@media (min-width: 561px) {
+  .cm-status-pill,
+  .cm-status-pill.is-active,
+  .cm-status-pill.is-inactive {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 82px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 11px 0 9px;
+    border: 1px solid transparent;
+    border-left-width: 1px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    line-height: 1;
+    box-shadow: 0 1px 2px rgba(16, 43, 36, 0.04);
+  }
+
+  .cm-status-pill::before {
+    content: "" !important;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  /* Active: soft mint */
+  .cm-status-pill.is-active {
+    background: linear-gradient(180deg, #f4fbf7, #e9f6ee);
+    border-color: #d3ebdd;
+    color: #1d7a47;
+  }
+  .cm-status-pill.is-active::before {
+    background: #22a65a;
+    box-shadow: 0 0 0 3px rgba(34, 166, 90, 0.16);
+  }
+
+  /* Inactive: soft rose */
+  .cm-status-pill.is-inactive {
+    background: linear-gradient(180deg, #fff7f6, #fcefed);
+    border-color: #f2d9d6;
+    color: #b4524c;
+  }
+  .cm-status-pill.is-inactive::before {
+    background: #d9534f;
+    box-shadow: 0 0 0 3px rgba(217, 83, 79, 0.14);
+  }
 }

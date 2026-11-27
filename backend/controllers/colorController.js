@@ -2,7 +2,7 @@
 
 const { Op } = require("sequelize");
 const db = require("../models");
-const { Color, ColorGroup, SofaColor, CartItem, OrderItem } = db;
+const { Color, ColorGroup, SofaColor, CartItem, OrderItem, Mattress } = db;
 const isValidHex = (value) =>
   typeof value === "string" && /^#[0-9A-Fa-f]{6}$/.test(value.trim());
 const normalizeColor = (color) => {
@@ -280,17 +280,23 @@ exports.deleteColor = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Color not found." });
 
-    // Block delete if the color is used by any product, cart, or order
-    const usageCounts = await Promise.all(
-      [SofaColor, CartItem, OrderItem]
-        .filter(Boolean)
-        .map((Model) => Model.count({ where: { color_id: color.id } })),
-    );
-    if (usageCounts.some((count) => count > 0)) {
+    // Block delete if the color is used by any sofa, mattress, cart, or order
+    const usedIn = [];
+    const checks = [
+      [SofaColor, "Sofa Management"],
+      [Mattress, "Mattress Management"],
+      [CartItem, "carts"],
+      [OrderItem, "orders"],
+    ];
+    for (const [Model, label] of checks) {
+      if (Model && (await Model.count({ where: { color_id: color.id } })) > 0) {
+        usedIn.push(label);
+      }
+    }
+    if (usedIn.length > 0) {
       return res.status(409).json({
         success: false,
-        message:
-          "This color is used in products or orders. Deactivate it instead of deleting.",
+        message: `This color is used in ${usedIn.join(", ")}. Deactivate it instead of deleting.`,
       });
     }
 

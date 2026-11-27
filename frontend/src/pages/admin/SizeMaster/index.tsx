@@ -6,6 +6,7 @@ import Dropdown from "../../../components/common/Dropdown";
 import ActionIcons from "../../../components/common/ActionIcons";
 import { useToast } from "../../../components/common/Toast";
 import { useSizes, type MasterStatus } from "./hooks/useSizes";
+import ProductTypeBadge from "../../../components/common/ProductTypeBadge";
 import type {
   ProductType,
   SizePayload,
@@ -48,7 +49,7 @@ const getErrorMessage = (error: unknown) => {
 const formatDate = (value?: string) => {
   if (!value) return "—";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("en-IN", {
     day: "2-digit",
     month: "short",
@@ -281,15 +282,11 @@ const SizeMaster = () => {
                         <strong className="cm-color-name">{row.name}</strong>
                       </td>
                       <td data-label="Dimensions" className="cm-wrap">
-                        {row.dimensions || "—"}
+                        {row.dimensions || "-"}
                       </td>
-                      <td data-label="Product type">
-                        <span
-                          className={`cm-type-pill is-${row.product_type.toLowerCase()}`}
-                        >
-                          {TYPE_LABEL[row.product_type]}
-                        </span>
-                      </td>
+                        <td data-label="Product type">
+                          <ProductTypeBadge type={row.product_type} />
+                        </td>
                       <td data-label="Status">
                         <span
                           className={`cm-status-pill ${row.is_active ? "is-active" : "is-inactive"}`}
@@ -361,7 +358,7 @@ const SizeMaster = () => {
               </div>
               <div>
                 <dt>Dimensions</dt>
-                <dd>{selected.dimensions || "—"}</dd>
+                <dd>{selected.dimensions || "-"}</dd>
               </div>
               <div>
                 <dt>Product type</dt>

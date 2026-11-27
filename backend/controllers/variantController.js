@@ -1,7 +1,7 @@
 "use strict";
 const { Op } = require("sequelize");
 const db = require("../models");
-const { Variant } = db;
+const { Variant, Mattress, SofaConfiguration, Price, OrderItem } = db;
 const validType = (v) => v === "SOFA" || v === "MATTRESS";
 const shape = (x) => ({
   id: x.id,
@@ -184,19 +184,93 @@ exports.setStatus = async (req, res) => {
   }
 };
 
+// Mattresses "deleted" earlier were only hidden and still block the variant.
+// They count as deleted, so remove them here (unless an order uses them).
+async function purgeArchivedMattresses(variantId, transaction) {
+  const archived = await Mattress.findAll({
+    where: { variant_id: variantId, deleted_at: { [Op.ne]: null } },
+    attributes: ["id"],
+    transaction,
+  });
+  if (!archived.length) return;
+  const ids = archived.map((row) => row.id);
+  const ordered = OrderItem
+    ? await OrderItem.findAll({
+        where: { mattress_id: ids },
+        attributes: ["mattress_id"],
+        group: ["mattress_id"],
+        transaction,
+      })
+    : [];
+  const keep = new Set(ordered.map((row) => Number(row.mattress_id)));
+  const removable = ids.filter((id) => !keep.has(Number(id)));
+  if (removable.length)
+    await Mattress.destroy({ where: { id: removable }, transaction });
+}
+
 exports.deleteById = async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    return res
+      .status(400)
+      .json({ success: false, message: "Invalid variant id." });
+
+  const transaction = await db.sequelize.transaction();
   try {
-    const x = await Variant.findByPk(req.params.id);
-    if (!x)
+    const x = await Variant.findByPk(id, {
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    if (!x) {
+      await transaction.rollback();
       return res
         .status(404)
         .json({ success: false, message: "Variant not found." });
-    await x.destroy();
+    }
+
+    await purgeArchivedMattresses(id, transaction);
+
+    const [mattresses, archivedOrdered, sofaConfigurations, prices] =
+      await Promise.all([
+        Mattress.count({
+          where: { variant_id: id, deleted_at: null },
+          transaction,
+        }),
+        Mattress.count({
+          where: { variant_id: id, deleted_at: { [Op.ne]: null } },
+          transaction,
+        }),
+        SofaConfiguration.count({ where: { variant_id: id }, transaction }),
+        Price.count({ where: { variant_id: id }, transaction }),
+      ]);
+    const parts = [];
+    if (mattresses)
+      parts.push(`${mattresses} mattress${mattresses === 1 ? "" : "es"}`);
+    if (archivedOrdered)
+      parts.push(
+        `${archivedOrdered} removed mattress${archivedOrdered === 1 ? "" : "es"} kept for order history`,
+      );
+    if (sofaConfigurations)
+      parts.push(
+        `${sofaConfigurations} sofa configuration${sofaConfigurations === 1 ? "" : "s"}`,
+      );
+    if (prices) parts.push(`${prices} price${prices === 1 ? "" : "s"}`);
+    if (parts.length) {
+      await transaction.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `"${x.name}" is still used by ${parts.join(", ")}. Remove or change those first, or deactivate the variant instead of deleting it.`,
+      });
+    }
+
+    await x.destroy({ transaction });
+    await transaction.commit();
     return res.json({
       success: true,
       message: "Variant deleted successfully.",
     });
   } catch (e) {
+    if (!transaction.finished) await transaction.rollback();
     err(res, e);
   }
 };

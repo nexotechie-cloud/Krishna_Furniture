@@ -59,6 +59,7 @@ if (db.SofaColor && db.Color) db.SofaColor.belongsTo(db.Color, { foreignKey: 'co
 if (db.Mattress && db.MattressCategory) db.Mattress.belongsTo(db.MattressCategory, { foreignKey: 'category_id', as: 'CategoryId', constraints: false });
 if (db.Mattress && db.Size) db.Mattress.belongsTo(db.Size, { foreignKey: 'size_id', as: 'SizeId', constraints: false });
 if (db.Mattress && db.Variant) db.Mattress.belongsTo(db.Variant, { foreignKey: 'variant_id', as: 'VariantId', constraints: false });
+if (db.Mattress && db.Color) db.Mattress.belongsTo(db.Color, { foreignKey: 'color_id', as: 'ColorId', constraints: false });
 if (db.Mattress && db.File) db.Mattress.belongsTo(db.File, { foreignKey: 'image_file_id', as: 'ImageFileId', constraints: false });
 if (db.Mattress && db.User) db.Mattress.belongsTo(db.User, { foreignKey: 'created_by', as: 'CreatedBy', constraints: false });
 if (db.Price && db.SofaModel) db.Price.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });

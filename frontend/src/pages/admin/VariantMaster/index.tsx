@@ -7,6 +7,7 @@ import ActionIcons from "../../../components/common/ActionIcons";
 import { useToast } from "../../../components/common/Toast";
 import { useVariants } from "./hooks/useVariants";
 import type { MasterStatus } from "../SizeMaster/hooks/useSizes";
+import ProductTypeBadge from "../../../components/common/ProductTypeBadge";
 import type {
   ProductType,
   VariantPayload,
@@ -278,11 +279,7 @@ const VariantMaster = () => {
                         <strong className="cm-color-name">{row.name}</strong>
                       </td>
                       <td data-label="Product type">
-                        <span
-                          className={`cm-type-pill is-${row.product_type.toLowerCase()}`}
-                        >
-                          {TYPE_LABEL[row.product_type]}
-                        </span>
+                        <ProductTypeBadge type={row.product_type} />
                       </td>
                       <td data-label="Status">
                         <span
@@ -355,7 +352,9 @@ const VariantMaster = () => {
               </div>
               <div>
                 <dt>Product type</dt>
-                <dd>{TYPE_LABEL[selected.product_type]}</dd>
+                <dd>
+                  <ProductTypeBadge type={selected.product_type} />
+                </dd>
               </div>
               <div>
                 <dt>Status</dt>
