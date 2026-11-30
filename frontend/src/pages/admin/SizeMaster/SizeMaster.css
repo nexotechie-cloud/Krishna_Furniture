@@ -1,4 +1,1 @@
-/* Size Master screen styles */
-.size-master {
-  /* Reserved for the Size Master screen */
-}
+@import '../../../components/admin/MasterMaintenance.css';

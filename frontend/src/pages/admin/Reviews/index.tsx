@@ -25,6 +25,7 @@ const Reviews = () => {
     catch (err) { const e = err as AxiosError<{ message?: string }>; setError(e.response?.data?.message || 'Unable to load reviews. Check the server connection.'); }
     finally { setLoading(false); }
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch reviews on mount.
   useEffect(() => { load(); }, [load]);
   const visible = useMemo(() => reviews.filter((review) => (filter === 'ALL' || review.status === filter) && `${review.CustomerId?.full_name || ''} ${review.comment || ''} ${review.OrderId?.order_no || ''}`.toLowerCase().includes(search.toLowerCase())), [reviews, filter, search]);
   const changeStatus = async (review: Review) => {

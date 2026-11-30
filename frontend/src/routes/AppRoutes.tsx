@@ -3,17 +3,13 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from '../layouts/AppLayout';
 import UserLayout from '../layouts/UserLayout';
 import UserMasterPage from '../pages/admin/UserMaster';
+import Login from '../pages/customer/Login';
+import Register from '../pages/customer/Register';
+import CustomerPlaceholder from '../pages/customer/Placeholder';
 import Dashboard from '../pages/admin/Dashboard';
 import Home from '../pages/customer/Home';
 import Products from '../pages/customer/Products';
 import Orders from '../pages/customer/Orders';
-
-const AdminDashboard = () => (
-  <div style={{ padding: '24px' }}>
-    <h2 style={{ fontSize: '24px', fontWeight: '600', color: '#1a1a1a', margin: '0 0 8px 0' }}>Dashboard</h2>
-    <p style={{ color: '#666', margin: '0 0 24px 0' }}>Welcome to the Krishna Furniture admin console.</p>
-  </div>
-);
 
 const AdminSofasPage = lazy(() => import('../pages/admin/SofaManagement'));
 const AdminMattressesPage = lazy(() => import('../pages/admin/MattressManagement'));
@@ -32,15 +28,21 @@ const EmployeeSalaryPage = lazy(() => import('../pages/admin/EmployeeSalary'));
 const EmployeeSalaryDetailsPage = lazy(() => import('../pages/admin/EmployeeSalaryDetails'));
 
 const AppRoutes = () => (
-  <Suspense fallback={<div style={{ padding: '24px', color: '#666' }}>Loading…</div>}>
+  <Suspense fallback={<div style={{ padding: '24px', color: '#666' }}>Loading?</div>}>
     <Routes>
       <Route path="/" element={<UserLayout />}>
         <Route index element={<Home />} />
         <Route path="products" element={<Products />} />
         <Route path="orders" element={<Orders />} />
+        <Route path="customer/login" element={<Login />} />
+        <Route path="customer/register" element={<Register />} />
+        <Route path="customer/*" element={<CustomerPlaceholder />} />
+        <Route path="mattresses" element={<CustomerPlaceholder />} />
+        <Route path="customize" element={<CustomerPlaceholder />} />
+        <Route path="custom-enquiry" element={<CustomerPlaceholder />} />
       </Route>
       <Route path="/admin" element={<AppLayout />}>
-        <Route index element={<AdminDashboard />} />
+        <Route index element={<Dashboard />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="sofas" element={<AdminSofasPage />} />
         <Route path="mattresses" element={<AdminMattressesPage />} />

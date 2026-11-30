@@ -132,6 +132,8 @@ const SofaManagement = () => {
       .then((response) => setColors(response.data.data || []))
       .catch(() => setColors([]));
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch sofas on mount.
+  useEffect(() => { loadSofas(); }, [loadSofas]);
 
   const visibleSofas = useMemo(
     () =>

@@ -33,5 +33,6 @@ module.exports = {
     dialect: 'mysql',
     logging: false,
     dialectOptions: { charset: 'utf8mb4' }
+    // dialectOptions: { charset: 'utf8mb4', ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } },
   }
 };
