@@ -58,9 +58,9 @@ const formatMoney = (amount?: string | number) =>
   amount == null ? "" : `₹ ${Number(amount).toLocaleString("en-IN")}`;
 const dimension = (enquiry: Enquiry) =>
   [
-    enquiry.width_in && `${enquiry.width_in}\" W`,
-    enquiry.depth_in && `${enquiry.depth_in}\" D`,
-    enquiry.height_in && `${enquiry.height_in}\" H`,
+    enquiry.width_in && `${enquiry.width_in}" W`,
+    enquiry.depth_in && `${enquiry.depth_in}" D`,
+    enquiry.height_in && `${enquiry.height_in}" H`,
   ]
     .filter(Boolean)
     .join(" × ") || "Not specified";
@@ -84,6 +84,7 @@ const Enquiries = () => {
 
   useEffect(() => {
     const urls = quoteImages.map((image) => URL.createObjectURL(image));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- keep previews in sync with object URLs.
     setQuoteImagePreviews(urls);
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [quoteImages]);
@@ -135,6 +136,7 @@ const Enquiries = () => {
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch the initial enquiry list.
     loadItems();
   }, [loadItems]);
 

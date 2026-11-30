@@ -47,7 +47,7 @@ const UserMaster = () => {
       }
     } catch (err) {
       const axiosErr = err as AxiosError<{ message?: string }>;
-      setError(axiosErr.response?.data?.message || 'Unable to connect to server');
+      setError(axiosErr.response?.data?.message || 'Unable to load users. Please check the API connection.');
     } finally {
       setLoading(false);
     }
@@ -79,7 +79,7 @@ const UserMaster = () => {
 
   const handleDeleteClick = (userId: number | string | undefined) => {
     clearMessages();
-    const user = users.find((u) => (u.id || u.user_id) === userId);
+    const user = users.find((u) => String(u.id ?? u.user_id) === String(userId));
     setUserToDelete(user || null);
     setShowDeleteDialog(true);
   };
@@ -92,9 +92,9 @@ const UserMaster = () => {
         if (response.data.success) {
           setSuccess('User created successfully');
           setShowModal(false);
-          fetchUsers();
+          await fetchUsers();
         } else {
-          setError(response.data.message || 'Failed to create user');
+          throw new Error(response.data.message || 'Failed to create user');
         }
       } else {
         if (!editingUser) {
@@ -110,14 +110,14 @@ const UserMaster = () => {
         if (response.data.success) {
           setSuccess('User updated successfully');
           setShowModal(false);
-          fetchUsers();
+          await fetchUsers();
         } else {
-          setError(response.data.message || 'Failed to update user');
+          throw new Error(response.data.message || 'Failed to update user');
         }
       }
     } catch (err) {
       const axiosErr = err as AxiosError<{ message?: string }>;
-      setError(axiosErr.response?.data?.message || 'An error occurred');
+      throw new Error(axiosErr.response?.data?.message || (err instanceof Error ? err.message : 'An error occurred'), { cause: err });
     }
   };
 const handleConfirmDelete = async () => {
@@ -151,10 +151,13 @@ const handleConfirmDelete = async () => {
 
   const filteredUsers = users.filter((user) => {
     const matchesSearch =
-      user.user_id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.username?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.email?.toLowerCase().includes(searchTerm.toLowerCase());
+      user.user_id?.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
+      user.name?.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
+      user.username?.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
+      user.email?.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
+      user.contact_number?.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
+      user.roles?.some(role => `${role.name || ''} ${role.display_name || ''}`.toLowerCase().includes(searchTerm.trim().toLowerCase())) ||
+      user.role?.toLowerCase().includes(searchTerm.trim().toLowerCase());
     const matchesStatus =
       statusFilter === 'All statuses' || user.status === statusFilter;
     return matchesSearch && matchesStatus;
@@ -197,13 +200,14 @@ const handleConfirmDelete = async () => {
         onDelete={handleDeleteClick}
       />
 
-      <UserFormModal
+      {showModal && <UserFormModal
+        key={`${modalMode}-${editingUser?.id ?? 'new'}`}
         open={showModal}
         mode={modalMode}
         initialData={editingUser}
         onClose={handleCloseModal}
         onSubmit={handleSaveUser}
-      />
+      />}
 
       <DeleteUserDialog
         open={showDeleteDialog}

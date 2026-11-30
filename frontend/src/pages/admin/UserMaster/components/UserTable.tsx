@@ -44,18 +44,20 @@ const UserTable = ({ users, loading, onEdit, onDelete }: UserTableProps) => {
           {users.map((user) => (
             <tr key={user.id || user.user_id}>
               <td>
-                <span className="user-id">{user.user_id || `USR-${user.id}`}</span>
+                <span className="user-id">{user.user_id || (user.id != null ? `USR-${String(user.id).padStart(3, '0')}` : '-')}</span>
               </td>
               <td>{user.name || '-'}</td>
               <td>{user.username || '-'}</td>
               <td>{user.email || '-'}</td>
               <td>{user.contact_number || '-'}</td>
-              <td>{user.role || '-'}</td>
+              <td>
+                {user.roles?.length ? user.roles.map(role => role.display_name || role.name).filter(Boolean).join(', ') : user.role || '-'}
+              </td>
               <td>
                 <span
-                  className={`status-badge ${user.status === 'Active' ? 'status-active' : 'status-inactive'}`}
+                  className={`status-badge ${(user.is_active ?? user.status !== 'Inactive') ? 'status-active' : 'status-inactive'}`}
                 >
-                  {user.status || 'Active'}
+                  {user.is_active === false || user.status === 'Inactive' ? 'Inactive' : 'Active'}
                 </span>
               </td>
               <td>
@@ -70,7 +72,7 @@ const UserTable = ({ users, loading, onEdit, onDelete }: UserTableProps) => {
                   <button
                     className="icon-btn delete"
                     title="Delete user"
-                    onClick={() => onDelete(user.id || user.user_id)}
+                    onClick={() => onDelete(user.id ?? user.user_id)}
                   >
                     🗑️
                   </button>
