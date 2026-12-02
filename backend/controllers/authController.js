@@ -6,6 +6,7 @@ const { hashPassword, verifyPassword, isStrongPassword, isScryptHash, verifyLega
 const { isTestModeEnabled } = require('../security/authConfig');
 const { createSession, clearSessionCookie } = require('../services/sessionService');
 const { getEffectivePermissionNames, restrictTestModePermissions } = require('../services/permissionService');
+const customerActivity = require('../services/customerActivityService');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DUMMY_PASSWORD = 'DummyPasswordForTiming0';
@@ -105,8 +106,13 @@ exports.register = async (req, res) => {
         first_name: firstName, last_name: lastName, is_active: true
       }, { transaction });
       await created.setRoles([role], { transaction, through: { assigned_at: new Date(), assigned_by: null } });
+      const customer = await db.Customer.findOne({ where: { email }, transaction, lock: transaction.LOCK.UPDATE });
+      if (customer) await customer.update({ full_name: name, phone, is_active: true, deleted_at: null }, { transaction });
+      else await db.Customer.create({ full_name: name, email, phone, is_active: true }, { transaction });
       return created;
     });
+    const registeredCustomer = await db.Customer.findOne({ where: { email } });
+    if (registeredCustomer) await customerActivity.recordRegistration(registeredCustomer).catch(error => console.error('Customer registration activity logging failed:', error));
     return res.status(201).json({ success: true, message: 'Registration successful', user: publicUser(user) });
   } catch (error) {
     return handleAuthError(res, error, 'Unable to complete registration');
@@ -129,7 +135,9 @@ async function createTestSession(req, res) {
   if (!assignedNames.includes('customer') || assignedNames.some(name => name !== 'customer')) {
     throw new AuthError(503, 'Test Mode account must have only the Customer role');
   }
-  await createSession(user, req, res, { testMode: true });
+  const authSession = await createSession(user, req, res, { testMode: true });
+  const customer = await customerActivity.findCustomerForUser(user);
+  if (customer) await customerActivity.startSession(customer, authSession);
   return { success: true, message: 'Test Mode login successful', user: publicUser(user), ...access, testModeSession: true };
 }
 
@@ -149,6 +157,7 @@ exports.login = async (req, res) => {
     if (!user) {
       dummyPasswordHash ||= hashPassword(DUMMY_PASSWORD);
       await verifyPassword(password, await dummyPasswordHash);
+      await customerActivity.recordFailedLogin(email).catch(error => console.error('Failed login activity logging failed:', error));
       throw new AuthError(401, 'Invalid email or password');
     }
     let passwordMatches = await verifyPassword(password, user.password_hash);
@@ -163,6 +172,7 @@ exports.login = async (req, res) => {
           ? { failed_login_count: 0, locked_until: new Date(Date.now() + 15 * 60 * 1000) }
           : { failed_login_count: attempts });
       }
+      await customerActivity.recordFailedLogin(email).catch(error => console.error('Failed login activity logging failed:', error));
       throw new AuthError(401, 'Invalid email or password');
     }
     const successfulLoginUpdate = { failed_login_count: 0, locked_until: null, last_login_at: new Date() };
@@ -170,7 +180,9 @@ exports.login = async (req, res) => {
       successfulLoginUpdate.password_hash = await hashPassword(password);
     }
     await user.update(successfulLoginUpdate);
-    await createSession(user, req, res);
+    const authSession = await createSession(user, req, res);
+    const customer = await customerActivity.findCustomerForUser(user);
+    if (customer) await customerActivity.startSession(customer, authSession);
     const access = await getUserAccess(user.id);
     return res.json({ success: true, message: 'Login successful', user: publicUser(user), ...access, testModeSession: false });
   } catch (error) {
@@ -180,6 +192,8 @@ exports.login = async (req, res) => {
 
 exports.logout = async (req, res) => {
   try {
+    const customer = await customerActivity.findCustomerForUser(req.user);
+    if (customer) await customerActivity.endSession(customer, req.authSession);
     await req.authSession.update({ revoked_at: new Date() });
     clearSessionCookie(res);
     return res.json({ success: true, message: 'Logged out successfully' });

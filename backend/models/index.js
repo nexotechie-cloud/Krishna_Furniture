@@ -111,6 +111,12 @@ if (db.CustomEnquiry && db.EnquiryMessage) db.CustomEnquiry.hasMany(db.EnquiryMe
 if (db.CustomEnquiry && db.User) db.CustomEnquiry.belongsTo(db.User, { foreignKey: 'quoted_by', as: 'QuotedBy', constraints: false });
 if (db.Review && db.Customer) db.Review.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
 if (db.Customer && db.Review) db.Customer.hasMany(db.Review, { foreignKey: 'customer_id', as: 'Reviews', constraints: false });
+if (db.CustomerActivity && db.Customer) db.CustomerActivity.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
+if (db.Customer && db.CustomerActivity) db.Customer.hasMany(db.CustomerActivity, { foreignKey: 'customer_id', as: 'Activities', constraints: false });
+if (db.CustomerActivitySession && db.Customer) db.CustomerActivitySession.belongsTo(db.Customer, { foreignKey: 'customer_id', as: 'CustomerId', constraints: false });
+if (db.Customer && db.CustomerActivitySession) db.Customer.hasMany(db.CustomerActivitySession, { foreignKey: 'customer_id', as: 'ActivitySessions', constraints: false });
+if (db.CustomerActivity && db.CustomerActivitySession) db.CustomerActivity.belongsTo(db.CustomerActivitySession, { foreignKey: 'activity_session_id', as: 'ActivitySessionId', constraints: false });
+if (db.CustomerActivitySession && db.CustomerActivity) db.CustomerActivitySession.hasMany(db.CustomerActivity, { foreignKey: 'activity_session_id', as: 'Activities', constraints: false });
 if (db.Review && db.Order) db.Review.belongsTo(db.Order, { foreignKey: 'order_id', as: 'OrderId', constraints: false });
 if (db.Review && db.SofaModel) db.Review.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });
 if (db.Review && db.Mattress) db.Review.belongsTo(db.Mattress, { foreignKey: 'mattress_id', as: 'MattressId', constraints: false });

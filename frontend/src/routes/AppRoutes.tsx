@@ -23,7 +23,9 @@ const AdminOrdersPage = lazy(() => import('../pages/admin/Orders'));
 const AdminProductionPage = lazy(() => import('../pages/admin/Production'));
 const AdminEnquiriesPage = lazy(() => import('../pages/admin/Enquiries'));
 const AdminCustomersPage = lazy(() => import('../pages/admin/Customers'));
+const AdminCustomerActivityPage = lazy(() => import('../pages/admin/CustomerActivity'));
 const AdminReviewsPage = lazy(() => import('../pages/admin/Reviews'));
+const AdminProductReviewsPage = lazy(() => import('../pages/admin/Reviews/ProductReviews'));
 const EmployeeSalaryPage = lazy(() => import('../pages/admin/EmployeeSalary'));
 const EmployeeSalaryDetailsPage = lazy(() => import('../pages/admin/EmployeeSalaryDetails'));
 
@@ -33,6 +35,7 @@ const AppRoutes = () => (
       <Route path="/" element={<UserLayout />}>
         <Route index element={<Home />} />
         <Route path="products" element={<Products />} />
+        <Route path="products/:type/:id" element={<Products />} />
         <Route path="orders" element={<Orders />} />
         <Route path="customer/login" element={<Login />} />
         <Route path="customer/register" element={<Register />} />
@@ -57,7 +60,9 @@ const AppRoutes = () => (
         <Route path="production" element={<AdminProductionPage />} />
         <Route path="enquiries" element={<AdminEnquiriesPage />} />
         <Route path="customers" element={<AdminCustomersPage />} />
+        <Route path="customers/:id/activity" element={<AdminCustomerActivityPage />} />
         <Route path="reviews" element={<AdminReviewsPage />} />
+        <Route path="reviews/:type/:id" element={<AdminProductReviewsPage />} />
         <Route path="employee-salary" element={<EmployeeSalaryPage />} />
         <Route path="employee-salary-details" element={<EmployeeSalaryDetailsPage />} />
       </Route>

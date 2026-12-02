@@ -53,11 +53,11 @@ app.use(
   }),
 );
 
-const userRoutes = require('./routes/userRoutes');
-app.use('/api/users', userRoutes);
+
 app.use('/api/enquiries', require('./routes/enquiryRoutes'));
 app.use('/api/customers', require('./routes/customerRoutes'));
 app.use('/api/reviews', require('./routes/reviewRoutes'));
+app.use('/api/customer-activity', require('./routes/customerActivityRoutes'));
 app.use('/api/sofas', require('./routes/sofaRoutes'));
 app.use('/api/orders', require('./routes/orderRoutes'));
 app.use('/api/hr', require('./routes/hrRoutes'));
