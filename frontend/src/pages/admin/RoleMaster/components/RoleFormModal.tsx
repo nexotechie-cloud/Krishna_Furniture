@@ -236,7 +236,7 @@ const RoleFormModal = ({ open, mode, initialData, onClose, onSubmit }: RoleFormM
 
   const inputStyle = { width: '100%', padding: 10, boxSizing: 'border-box' as const };
   return (
-    <Modal open={open} onClose={onClose} title={mode === 'add' ? 'Create Role' : 'Edit Role'} size="large">
+    <Modal open={open} onClose={onClose} title={mode === 'add' ? 'Create Role' : 'Edit Role'} size="large" className="master-dialog">
       <form className="master-form" onSubmit={submit}>
         <div className="master-tabs" role="tablist" aria-label="Role form sections">
           <Button type="button" variant={tab === 'details' ? 'primary' : 'ghost'} onClick={() => setTab('details')}>Details</Button>

@@ -1,8 +1,14 @@
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
+
 interface HeaderProps {
   onMenuClick: () => void;
 }
 
-const Header = ({ onMenuClick }: HeaderProps) => (
+const Header = ({ onMenuClick }: HeaderProps) => {
+  const { auth, logout } = useAuth();
+  const navigate = useNavigate();
+  return (
   <header className="admin-header">
     <div className="header-leading">
       <button type="button" className="header-menu-button" onClick={onMenuClick} aria-label="Open navigation menu" aria-controls="admin-navigation">
@@ -12,15 +18,15 @@ const Header = ({ onMenuClick }: HeaderProps) => (
     </div>
 
     <div className="header-right">
-      <span className="header-environment">
-        Demo environment
-      </span>
+      <span className="header-environment">{auth?.roles.join(', ') || 'Admin'}</span>
 
       <div className="header-avatar">
-        AD
+        {auth?.user.name.slice(0, 2).toUpperCase() || 'AD'}
       </div>
+      <button type="button" className="header-environment" onClick={async () => { await logout(); navigate('/admin/login', { replace: true }); }}>Sign out</button>
     </div>
   </header>
-);
+  );
+};
 
 export default Header;

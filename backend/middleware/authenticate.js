@@ -43,19 +43,19 @@ async function authenticate(req, res, next) {
         revoked_at: null,
         expires_at: { [Op.gt]: new Date() }
       },
-      attributes: ['id', 'user_id']
+      attributes: ['id', 'user_id', 'auth_mode']
     });
     if (!session) return res.status(401).json({ success: false, message: 'Session is invalid or expired' });
 
     const user = await db.User.findOne({
       where: { id: session.user_id, is_active: true, deleted_at: null },
-      attributes: ['id', 'username', 'email', 'first_name', 'last_name']
+      attributes: ['id', 'username', 'email', 'phone', 'first_name', 'last_name']
     });
     if (!user) return res.status(401).json({ success: false, message: 'Session is invalid or expired' });
 
     req.user = user;
     req.authSession = session;
-    req.authMode = token.startsWith('test_') ? 'test' : 'standard';
+    req.authMode = token.startsWith('test_') ? 'test' : session.auth_mode === 'customer' ? 'customer' : 'standard';
     return next();
   } catch (error) {
     console.error('Session authentication failed:', error);

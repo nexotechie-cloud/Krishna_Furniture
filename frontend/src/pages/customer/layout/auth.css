@@ -35,6 +35,18 @@
 .customer-auth__feedback--error { color: #a43f37; }
 .customer-auth__test-banner { margin: -10px 0 18px; padding: 10px 12px; border: 1px solid #bdd5c3; border-radius: 7px; background: #eff7f0; color: #285b3a; font-size: 12px; line-height: 1.45; }
 .customer-auth__submit:disabled { opacity: .7; cursor: wait; transform: none; }
+.customer-auth__phone-row { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 9px; }
+.customer-auth__country { min-width: 0; height: 50px; padding: 0 10px; border: 1px solid #d9e0da; border-radius: 8px; background: #fff; color: #1b2821; font: inherit; font-size: 12px; outline: none; }
+.customer-auth__country:focus { border-color: #537e69; box-shadow: 0 0 0 3px rgba(57,111,83,.1); }
+.customer-auth__otp-block { display: flex; flex-direction: column; gap: 12px; }
+.customer-auth__otp-copy { margin: 0; color: #77817b; font-size: 13px; line-height: 1.5; }
+.customer-auth__otp-inputs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+.customer-auth__otp-input { width: 100%; height: 52px; border: 1px solid #d9e0da; border-radius: 8px; outline: none; background: #fff; color: #1b2821; text-align: center; font: inherit; font-size: 20px; font-weight: 650; transition: border-color .18s ease, box-shadow .18s ease; }
+.customer-auth__otp-input:focus { border-color: #537e69; box-shadow: 0 0 0 3px rgba(57,111,83,.1); }
+.customer-auth__otp-resend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: #77817b; font-size: 12px; }
+.customer-auth__otp-resend button, .customer-auth__text-button { padding: 0; border: 0; background: transparent; color: #355c49; font: inherit; font-size: 12px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.customer-auth__otp-resend button:disabled, .customer-auth__text-button:disabled { color: #9ba59e; cursor: default; }
+.customer-auth__text-button { align-self: center; }
 .customer-auth__placeholder { width: 100%; min-height: 52vh; display: grid; place-content: center; text-align: center; padding: 32px; }
 .customer-auth__placeholder h1 { font-size: 40px; margin: 0 0 12px; font-weight: 400; color: #19241f; }
 .customer-auth__placeholder p { color: #77817b; }
@@ -53,4 +65,7 @@
   .customer-auth__back { left: 24px; top: 25px; }
   .customer-auth__title { font-size: 40px; }
   .customer-auth__subtitle { font-size: 15px; margin-bottom: 26px; }
+  .customer-auth__phone-row { grid-template-columns: 125px minmax(0, 1fr); gap: 7px; }
+  .customer-auth__otp-inputs { gap: 6px; }
+  .customer-auth__otp-input { height: 48px; }
 }

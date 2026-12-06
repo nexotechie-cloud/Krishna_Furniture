@@ -166,6 +166,22 @@ exports.list = async (req, res) => {
   } catch (error) { replyError(res, error, 'Failed to retrieve orders'); }
 };
 
+exports.myOrders = async (req, res) => {
+  try {
+    const customerRole = await db.UserRole.findOne({
+      where: { user_id: req.user.id }, attributes: [],
+      include: [{ model: db.Role, as: 'RoleId', where: { name: 'customer', is_active: true }, attributes: ['id'], required: true }]
+    });
+    if (!customerRole || !req.user.phone) return res.status(403).json({ success: false, message: 'Customer account required' });
+    const normalizedPhone = String(req.user.phone).trim();
+    const phoneMatches = [normalizedPhone, normalizedPhone.replace(/^\+91/, '')];
+    const customers = await Customer.findAll({ where: { phone: { [Op.in]: phoneMatches }, is_active: true, deleted_at: null }, attributes: ['id'], limit: 2 });
+    if (customers.length !== 1) return res.json({ success: true, data: [] });
+    const orders = await Order.findAll({ where: { customer_id: customers[0].id }, include: baseIncludes, order: [['order_date', 'DESC']] });
+    return res.json({ success: true, data: orders });
+  } catch (error) { replyError(res, error, 'Failed to retrieve customer orders'); }
+};
+
 exports.getOne = async (req, res) => {
   try {
     const order = await Order.findByPk(req.params.id, { include: baseIncludes });

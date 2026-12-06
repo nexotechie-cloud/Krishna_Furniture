@@ -2,6 +2,9 @@
 const express = require('express');
 const controller = require('../controllers/orderController');
 const router = express.Router();
+router.get('/mine', require('../middleware/authenticate').authenticate, controller.myOrders);
+router.use('/:id/production/:productionOrderId', require('../middleware/authorizeModule')('production'));
+router.use(require('../middleware/authorizeModule')('orders'));
 router.get('/', controller.list);
 router.get('/:id', controller.getOne);
 router.patch('/:id', controller.update);

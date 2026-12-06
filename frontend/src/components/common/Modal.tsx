@@ -7,9 +7,10 @@ interface ModalProps {
   children: ReactNode;
   title?: string;
   size?: 'small' | 'large';
+  className?: string;
 }
 
-const Modal = ({ open, onClose, children, title, size = 'small' }: ModalProps) => {
+const Modal = ({ open, onClose, children, title, size = 'small', className = '' }: ModalProps) => {
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -54,6 +55,7 @@ const Modal = ({ open, onClose, children, title, size = 'small' }: ModalProps) =
       />
 
       <div
+        className={`modal-dialog${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? 'modal-title' : undefined}
@@ -84,7 +86,10 @@ const Modal = ({ open, onClose, children, title, size = 'small' }: ModalProps) =
             </button>
           </div>
         )}
-        <div style={{ padding: '24px' }}>{children}</div>
+        <div style={{ padding: '24px' }}>
+          {title && className.includes('master-dialog') && <h3 id="modal-title">{title}</h3>}
+          {children}
+        </div>
       </div>
     </div>
   );

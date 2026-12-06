@@ -2,6 +2,7 @@
 const express = require('express');
 const controller = require('../controllers/sofaController');
 const router = express.Router();
+router.use(require('../middleware/authorizeModule')('sofas', { publicRead: true }));
 router.get('/', controller.list);
 router.get('/colors', controller.listColors);
 const sofaImageBody = express.raw({ type: 'multipart/form-data', limit: '106mb' });

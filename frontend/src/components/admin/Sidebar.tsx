@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -61,8 +62,12 @@ const menuGroups: MenuGroup[] = [
   },
 ];
 
+const permissionFor = (path: string) => path.endsWith('/dashboard') ? 'dashboard.view' : `pages.${path.split('/').pop()}`;
+
 const Sidebar = ({ isOpen, onNavigate }: SidebarProps) => {
   const navigate = useNavigate();
+  const { auth } = useAuth();
+  const visibleGroups = menuGroups.map(group => ({ ...group, items: group.items.filter(item => auth?.permissions.includes(permissionFor(item.to))) })).filter(group => group.items.length > 0);
 
   const handleScreenClick = (toPath: string) => {
     navigate(toPath);
@@ -82,7 +87,7 @@ const Sidebar = ({ isOpen, onNavigate }: SidebarProps) => {
 
       {/* Navigation */}
       <nav className="sidebar-navigation">
-        {menuGroups.map((group) => (
+        {visibleGroups.map((group) => (
           <div className="sidebar-group" key={group.title}>
             <div className="sidebar-group-title">{group.title}</div>
 
@@ -112,11 +117,11 @@ const Sidebar = ({ isOpen, onNavigate }: SidebarProps) => {
       {/* Bottom section */}
       <div className="sidebar-bottom">
         <div className="sidebar-user">
-          <div className="user-avatar">A</div>
+          <div className="user-avatar">{auth?.user.name.slice(0, 1).toUpperCase() || 'A'}</div>
 
           <div className="user-details">
-            <div className="user-name">Demo User</div>
-            <div className="user-role">Administrator</div>
+            <div className="user-name">{auth?.user.name || auth?.user.email || 'Admin'}</div>
+            <div className="user-role">{auth?.roles.join(', ') || 'Employee'}</div>
           </div>
 
           <button

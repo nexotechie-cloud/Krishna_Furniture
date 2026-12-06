@@ -78,6 +78,7 @@ app.use("/api/reviews", require("./routes/reviewRoutes"));
 app.use("/api/sofas", require("./routes/sofaRoutes"));
 app.use("/api/orders", require("./routes/orderRoutes"));
 app.use("/api/mattresses", require("./routes/mattressRoutes"));
+app.use('/api/pricing', require('./routes/pricingRoutes'));
 
 app.get("/api/health", (req, res) => {
   res.json({

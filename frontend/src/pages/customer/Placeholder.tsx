@@ -9,10 +9,10 @@ const labels: Record<string, string> = {
   'customer/social/instagram': 'Instagram', 'customer/social/facebook': 'Facebook', 'customer/social/whatsapp': 'WhatsApp',
 };
 
-const Placeholder = () => {
+const Placeholder = ({ title: suppliedTitle }: { title?: string }) => {
   const { pathname } = useLocation();
   const routeKey = pathname.replace(/^\//, '');
-  const title = labels[routeKey] ?? 'Customer information';
+  const title = suppliedTitle ?? labels[routeKey] ?? 'Customer information';
   return <section className="customer-auth__placeholder"><h1>{title}</h1><p>This page is coming soon.</p><p><Link to="/">Return to Home</Link></p></section>;
 };
 

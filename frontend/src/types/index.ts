@@ -24,8 +24,8 @@ export interface User {
 
 /** Payload used to create/update a user. */
 export interface UserPayload {
-  username: string;
-  email: string;
+  username: string | null;
+  email: string | null;
   phone: string;
   first_name: string;
   last_name: string;

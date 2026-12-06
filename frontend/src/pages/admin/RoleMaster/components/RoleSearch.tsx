@@ -1,4 +1,5 @@
 import type { ChangeEvent } from 'react';
+import AdminIcon from '../../../../components/common/AdminIcon';
 
 interface RoleSearchProps {
   searchTerm: string;
@@ -16,6 +17,7 @@ const RoleSearch = ({ searchTerm, onSearchChange, onReset }: RoleSearchProps) =>
         value={searchTerm}
         onChange={onSearchChange}
       />
+      <AdminIcon name="search" />
     </div>
     <button
       type="button"
