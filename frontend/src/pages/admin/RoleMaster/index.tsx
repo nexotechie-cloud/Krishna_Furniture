@@ -12,6 +12,7 @@ import RoleFormModal from './components/RoleFormModal';
 import RoleSearch from './components/RoleSearch';
 import DeleteRoleDialog from './components/DeleteRoleDialog';
 import Button from '../../../components/common/Button';
+import AdminIcon from '../../../components/common/AdminIcon';
 import type { Role, RolePayload } from '../../../types';
 import './RoleMaster.css';
 
@@ -163,18 +164,20 @@ const RoleMaster = () => {
 
   return (
     <div className="role-master">
-      <div className="page-header">
+      <div className="master-page-heading">
+       <div className="page-header">
         <h1 className="page-title">Role Master</h1>
         <p className="page-subtitle">Manage system roles, display names, and access levels.</p>
-      </div>
+       </div>
 
       <Button
         variant="primary"
         className="add-button"
         onClick={handleAddRole}
       >
-        Add role
+        Add role <AdminIcon name="plus" className="add-button-plus" />
       </Button>
+      </div>
 
       {error && (
         <div className="alert alert-error" role="alert">{error}</div>
@@ -183,6 +186,7 @@ const RoleMaster = () => {
         <div className="alert alert-success" role="alert">{success}</div>
       )}
 
+      <section className="master-table-card" aria-label="Roles">
       <RoleSearch
         searchTerm={searchTerm}
         onSearchChange={handleSearchChange}
@@ -195,6 +199,8 @@ const RoleMaster = () => {
         onEdit={handleEditRole}
         onDelete={handleDeleteClick}
       />
+      {!loading && <div className="master-table-footer"><span>{filteredRoles.length} {filteredRoles.length === 1 ? 'role' : 'roles'}</span><span>System and custom access roles</span></div>}
+      </section>
 
       {showModal && <RoleFormModal
         key={`${modalMode}-${editingRole?.id ?? 'new'}`}

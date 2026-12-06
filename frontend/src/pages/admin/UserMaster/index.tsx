@@ -12,6 +12,7 @@ import UserFormModal from './components/UserFormModal';
 import UserSearch from './components/UserSearch';
 import DeleteUserDialog from './components/DeleteUserDialog';
 import Button from '../../../components/common/Button';
+import AdminIcon from '../../../components/common/AdminIcon';
 import type { User, UserPayload } from '../../../types';
 import './UserMaster.css';
 
@@ -24,6 +25,7 @@ const UserMaster = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All statuses');
+  const [roleFilter, setRoleFilter] = useState<string[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState<ModalMode>('add');
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -146,6 +148,7 @@ const handleConfirmDelete = async () => {
   const handleReset = () => {
     setSearchTerm('');
     setStatusFilter('All statuses');
+    setRoleFilter([]);
     clearMessages();
   };
 
@@ -160,23 +163,27 @@ const handleConfirmDelete = async () => {
       user.role?.toLowerCase().includes(searchTerm.trim().toLowerCase());
     const matchesStatus =
       statusFilter === 'All statuses' || user.status === statusFilter;
-    return matchesSearch && matchesStatus;
+    const userRoles = user.roles?.map(role => role.name || role.display_name || '') || [];
+    const matchesRoles = !roleFilter.length || roleFilter.some(role => userRoles.includes(role));
+    return matchesSearch && matchesStatus && matchesRoles;
   });
 
   return (
     <div className="user-master">
-      <div className="page-header">
+      <div className="master-page-heading">
+       <div className="page-header">
         <h1 className="page-title">User Master</h1>
         <p className="page-subtitle">Manage admin users, role assignments, and account status.</p>
-      </div>
+       </div>
 
       <Button
         variant="primary"
         className="add-button"
         onClick={handleAddUser}
       >
-        Add user
+        Add user <AdminIcon name="plus" className="add-button-plus" />
       </Button>
+      </div>
 
       {error && (
         <div className="alert alert-error" role="alert">{error}</div>
@@ -185,9 +192,13 @@ const handleConfirmDelete = async () => {
         <div className="alert alert-success" role="alert">{success}</div>
       )}
 
+      <section className="master-table-card" aria-label="Users">
       <UserSearch
         searchTerm={searchTerm}
         statusFilter={statusFilter}
+        roleOptions={[...new Set(users.flatMap(user => user.roles?.map(role => role.name || role.display_name || '').filter(Boolean) || []))]}
+        roleFilter={roleFilter}
+        onRoleChange={event => setRoleFilter(Array.from(event.target.selectedOptions, option => option.value))}
         onSearchChange={handleSearchChange}
         onStatusChange={handleStatusChange}
         onReset={handleReset}
@@ -199,6 +210,8 @@ const handleConfirmDelete = async () => {
         onEdit={handleEditUser}
         onDelete={handleDeleteClick}
       />
+      {!loading && <div className="master-table-footer"><span>{filteredUsers.length} {filteredUsers.length === 1 ? 'user' : 'users'}</span><span>Demo accounts only · No authentication is configured</span></div>}
+      </section>
 
       {showModal && <UserFormModal
         key={`${modalMode}-${editingUser?.id ?? 'new'}`}

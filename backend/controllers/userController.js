@@ -1,9 +1,20 @@
 'use strict';
 
 const db = require('../models');
+const { Op } = require('sequelize');
 const { User, Role, UserRole } = db;
 const { hashPassword, isStrongPassword } = require('../security/password');
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const normalizePhone = value => {
+  if (typeof value !== 'string') return null;
+  const compact = value.trim().replace(/[\s()-]/g, '');
+  if (/^\d{10}$/.test(compact)) return `+91${compact}`;
+  return /^\+\d{7,15}$/.test(compact) ? compact : null;
+};
+const findInternalIdentity = (field, value, excludeId) => User.findOne({
+  where: { [field]: value, ...(excludeId == null ? {} : { id: { [Op.ne]: excludeId } }) },
+  include: [{ model: Role, as: 'Roles', attributes: ['id'], through: { attributes: [] }, where: { name: { [Op.ne]: 'customer' } }, required: true }]
+});
 
 /**
  * GET /api/users - Retrieve all users
@@ -149,42 +160,27 @@ exports.createUser = async (req, res) => {
       is_active
     } = req.body;
 
-    if (!username || !email || !password || !first_name) {
+    if (!first_name) {
       return res.status(400).json({
         success: false,
-        message: 'Username, email, password, and first name are required'
+        message: 'Full name is required'
       });
     }
-    if (typeof username !== 'string' || !username.trim() || username.trim().length > 100
-      || typeof email !== 'string' || email.trim().length > 254 || !EMAIL_PATTERN.test(email.trim())
+    if ((username != null && (typeof username !== 'string' || username.trim().length > 100))
+      || (email != null && email !== '' && (typeof email !== 'string' || email.trim().length > 254 || !EMAIL_PATTERN.test(email.trim())))
       || typeof first_name !== 'string' || !first_name.trim() || first_name.trim().length > 100
       || (last_name != null && (typeof last_name !== 'string' || last_name.trim().length > 100))
       || (phone != null && (typeof phone !== 'string' || phone.trim().length > 20))
       || (is_active !== undefined && typeof is_active !== 'boolean')) {
       return res.status(400).json({ success: false, message: 'One or more user fields are invalid' });
     }
-    if (!isStrongPassword(password)) {
+    /* password validation is conditional on the assigned roles */
+    if (password && !isStrongPassword(password)) {
       return res.status(400).json({ success: false, message: 'Password must be 10–128 characters and contain a letter and a number' });
     }
-    const passwordHash = await hashPassword(password);
-    const normalizedUsername = username.trim();
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const existingUser = await User.findOne({ where: { username: normalizedUsername } });
-    if (existingUser) {
-      return res.status(409).json({
-        success: false,
-        message: 'Username already exists'
-      });
-    }
-
-    const existingEmail = await User.findOne({ where: { email: normalizedEmail } });
-    if (existingEmail) {
-      return res.status(409).json({
-        success: false,
-        message: 'Email already exists'
-      });
-    }
+    let passwordHash = password ? await hashPassword(password) : null;
+    let normalizedUsername = username?.trim() || null;
+    let normalizedEmail = email?.trim().toLowerCase() || null;
 
     let assignedRoles = [];
     if (role_ids !== undefined) {
@@ -211,15 +207,23 @@ exports.createUser = async (req, res) => {
       }
     }
 
+    if (!assignedRoles.length) return res.status(400).json({ success: false, message: 'Select at least one role' });
+    const internal = assignedRoles.some(role => role.name.toLowerCase() !== 'customer');
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone) return res.status(400).json({ success: false, message: 'Enter a valid phone number' });
+    if (internal && (!normalizedUsername || !normalizedEmail || !password)) return res.status(400).json({ success: false, message: 'Username, email, and password are required for internal users' });
+    if (internal && !EMAIL_PATTERN.test(normalizedEmail)) return res.status(400).json({ success: false, message: 'Enter a valid email address' });
+    if (!internal) { normalizedUsername = null; normalizedEmail = null; passwordHash = null; }
+    if (normalizedUsername && await findInternalIdentity('username', normalizedUsername)) return res.status(409).json({ success: false, message: 'Username already exists' });
+    if (normalizedEmail && await findInternalIdentity('email', normalizedEmail)) return res.status(409).json({ success: false, message: 'Email already exists' });
+
     const newUser = await db.sequelize.transaction(async transaction => {
       const user = await User.create({
-        username: normalizedUsername, email: normalizedEmail, phone: phone ? phone.trim() : null, password_hash: passwordHash,
+        username: normalizedUsername, email: normalizedEmail, phone: normalizedPhone, password_hash: passwordHash,
         first_name: first_name.trim(), last_name: last_name ? last_name.trim() : null,
         is_active: is_active !== undefined ? is_active : true
       }, { transaction });
-      if (role_ids !== undefined || role_name) {
-        await user.setRoles(assignedRoles, { through: { assigned_at: new Date() }, transaction });
-      }
+      await user.setRoles(assignedRoles, { through: { assigned_at: new Date() }, transaction });
       return user;
     });
 
@@ -295,8 +299,8 @@ exports.updateUser = async (req, res) => {
       is_active
     } = req.body;
 
-    if ((username !== undefined && (typeof username !== 'string' || !username.trim() || username.trim().length > 100))
-      || (email !== undefined && (typeof email !== 'string' || email.trim().length > 254 || !EMAIL_PATTERN.test(email.trim())))
+    if ((username !== undefined && username !== null && (typeof username !== 'string' || username.trim().length > 100))
+      || (email !== undefined && email !== null && email !== '' && (typeof email !== 'string' || email.trim().length > 254 || !EMAIL_PATTERN.test(email.trim())))
       || (first_name !== undefined && (typeof first_name !== 'string' || !first_name.trim() || first_name.trim().length > 100))
       || (last_name != null && (typeof last_name !== 'string' || last_name.trim().length > 100))
       || (phone != null && (typeof phone !== 'string' || phone.trim().length > 20))
@@ -304,10 +308,10 @@ exports.updateUser = async (req, res) => {
       return res.status(400).json({ success: false, message: 'One or more user fields are invalid' });
     }
 
-    const normalizedUsername = typeof username === 'string' ? username.trim() : username;
-    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : email;
+    const normalizedUsername = typeof username === 'string' ? username.trim() || null : username;
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() || null : email;
     if (normalizedUsername && normalizedUsername !== user.username) {
-      const existingUser = await User.findOne({ where: { username: normalizedUsername } });
+      const existingUser = await findInternalIdentity('username', normalizedUsername, id);
       if (existingUser) {
         return res.status(409).json({
           success: false,
@@ -317,7 +321,7 @@ exports.updateUser = async (req, res) => {
     }
 
     if (normalizedEmail && normalizedEmail !== user.email) {
-      const existingEmail = await User.findOne({ where: { email: normalizedEmail } });
+      const existingEmail = await findInternalIdentity('email', normalizedEmail, id);
       if (existingEmail) {
         return res.status(409).json({
           success: false,
@@ -329,7 +333,11 @@ exports.updateUser = async (req, res) => {
     const updateData = {};
     if (username !== undefined) updateData.username = normalizedUsername;
     if (email !== undefined) updateData.email = normalizedEmail;
-    if (phone !== undefined) updateData.phone = phone ? phone.trim() : null;
+    if (phone !== undefined) {
+      const normalizedPhone = normalizePhone(phone);
+      if (!normalizedPhone) return res.status(400).json({ success: false, message: 'Enter a valid phone number' });
+      updateData.phone = normalizedPhone;
+    }
     if (password) {
       if (!isStrongPassword(password)) {
         return res.status(400).json({ success: false, message: 'Password must be 10–128 characters and contain a letter and a number' });
@@ -343,6 +351,7 @@ exports.updateUser = async (req, res) => {
     let rolesToAssign;
     if (role_ids !== undefined) {
       if (!Array.isArray(role_ids)) return res.status(400).json({ success: false, message: 'role_ids must be an array' });
+      if (!role_ids.length) return res.status(400).json({ success: false, message: 'Assign at least one role' });
       const requestedRoleIds = [...new Set(role_ids)];
       rolesToAssign = await Role.findAll({ where: { id: requestedRoleIds } });
       const foundIds = new Set(rolesToAssign.map(role => String(role.id)));
@@ -357,9 +366,24 @@ exports.updateUser = async (req, res) => {
       rolesToAssign = [role];
     }
 
+    if (rolesToAssign?.some(role => role.name.toLowerCase() !== 'customer')) {
+      const nextUsername = normalizedUsername === undefined ? user.username : normalizedUsername;
+      const nextEmail = normalizedEmail === undefined ? user.email : normalizedEmail;
+      if (!nextUsername || !nextEmail) return res.status(400).json({ success: false, message: 'Username and email are required for internal users' });
+      if (!user.password_hash && !password) return res.status(400).json({ success: false, message: 'Password is required for internal users' });
+      if (await findInternalIdentity('username', nextUsername, id)) return res.status(409).json({ success: false, message: 'Username already exists' });
+      if (await findInternalIdentity('email', nextEmail, id)) return res.status(409).json({ success: false, message: 'Email already exists' });
+    }
+    if (rolesToAssign?.length && rolesToAssign.every(role => role.name.toLowerCase() === 'customer')) {
+      updateData.username = null;
+      updateData.email = null;
+    }
+
     await db.sequelize.transaction(async transaction => {
+      const customerOnly = rolesToAssign?.length && rolesToAssign.every(role => role.name.toLowerCase() === 'customer');
+      if (customerOnly && rolesToAssign !== undefined) await user.setRoles(rolesToAssign, { through: { assigned_at: new Date() }, transaction });
       await User.update(updateData, { where: { id }, transaction });
-      if (rolesToAssign !== undefined) await user.setRoles(rolesToAssign, { through: { assigned_at: new Date() }, transaction });
+      if (!customerOnly && rolesToAssign !== undefined) await user.setRoles(rolesToAssign, { through: { assigned_at: new Date() }, transaction });
       if (password || is_active === false) {
         await db.UserSession.update({ revoked_at: new Date() }, { where: { user_id: id, revoked_at: null }, transaction });
       }
@@ -458,6 +482,7 @@ exports.updateUserRoles = async (req, res) => {
         message: 'role_ids must be an array'
       });
     }
+    if (!role_ids.length) return res.status(400).json({ success: false, message: 'Assign at least one role' });
 
     const user = await User.findOne({ where: { id: req.params.id, deleted_at: null } });
     if (!user) {
@@ -475,6 +500,10 @@ exports.updateUserRoles = async (req, res) => {
         success: false,
         message: `Invalid role IDs: ${invalidIds.join(', ')}`
       });
+    }
+
+    if (roles.some(role => role.name.toLowerCase() !== 'customer') && (!user.username || !user.email || !user.password_hash)) {
+      return res.status(400).json({ success: false, message: 'Add internal email, username, and password before assigning an internal role' });
     }
 
     await db.sequelize.transaction(async transaction => {

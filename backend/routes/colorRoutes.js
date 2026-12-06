@@ -3,6 +3,7 @@
 const express = require('express');
 const colorController = require('../controllers/colorController');
 const router = express.Router();
+router.use(require('../middleware/authorizeModule')('colors', { publicRead: true }));
 
 router.get('/', colorController.listColors);
 router.post('/', colorController.createColor);

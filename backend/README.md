@@ -58,7 +58,25 @@ This command does not delete permissions or role assignments. Add new keys to th
 
 ## Authentication, sessions, and authorization
 
-The API uses the existing `users`, `user_roles`, `roles`, `role_permissions`, `permissions`, and `user_sessions` tables. No schema migration is required. Passwords are stored as salted Node.js `scrypt` hashes. Session IDs are random opaque values; only SHA-256 digests are stored in `user_sessions`. The browser receives the session in an `HttpOnly`, `SameSite=Strict` cookie, and requests that change state require an allowed `Origin` and the `X-CSRF-Protection: 1` header.
+The API uses the existing `users`, `user_roles`, `roles`, `role_permissions`, `permissions`, `otp_codes`, and `user_sessions` tables. Customer registration and login use mobile OTP; the existing email/password `/api/auth/login` endpoint remains available for administrator accounts, while customer-only accounts cannot use password login. The legacy `/api/auth/register` password endpoint returns `410 Gone`; use the OTP registration endpoints. Customer accounts store their E.164 mobile number in `users.phone`; a generated internal email value remains for the existing non-null schema column. Email/password columns remain intact. Session IDs are random opaque values; only SHA-256 digests are stored in `user_sessions`. The browser receives the session in an `HttpOnly`, `SameSite=Strict` cookie, and state-changing requests require an allowed `Origin` and the `X-CSRF-Protection: 1` header.
+
+### Customer OTP setup and API
+
+Run `npm run db:migrate` to add the unique `users.phone` index. Before production, inspect current user phone values for duplicates; the migration intentionally fails rather than silently changing existing data. Existing phone values should be normalized to E.164 before enforcing uniqueness.
+
+Configure `OTP_HASH_SECRET` with a long random secret. `OTP_PROVIDER=MSG91` uses `MSG91_AUTH_KEY` and `MSG91_TEMPLATE_ID`; the provider's OTP template must match the selected OTP length and expiry. WhatsApp can be selected with `OTP_DELIVERY_CHANNEL=WHATSAPP` and `OTP_PROVIDER=WHATSAPP`, using an approved Meta template in `WHATSAPP_OTP_TEMPLATE`. For WhatsApp-first delivery with SMS fallback, set both `OTP_DELIVERY_CHANNEL=WHATSAPP_FIRST` and `OTP_PROVIDER=WHATSAPP_FIRST`, and configure both sets of credentials. Provider requests are implemented, but successful delivery depends on valid provider credentials, template approval, and an accepted destination. Do not consider delivery configured until an actual test message arrives.
+
+For local-only testing set `NODE_ENV=development` and `ENABLE_DUMMY_OTP=true`. The API returns the fixed local code `123456` only in development. Dummy OTP mode is disabled in every other environment; without it, OTPs use the configured provider and a missing provider configuration returns a delivery error. Set `ENABLE_DUMMY_OTP=false` when using a delivery provider.
+
+Available customer endpoints (all POST requests require the existing CSRF header):
+
+- `POST /api/auth/register/request-otp` — `{ fullName, countryCode, phone }`
+- `POST /api/auth/register/verify-otp` — `{ fullName, countryCode, phone, otp }`; creates the account and session after verification.
+- `POST /api/auth/login/request-otp` — `{ countryCode, phone }`
+- `POST /api/auth/login/verify-otp` — `{ countryCode, phone, otp }`; creates a customer session.
+- `POST /api/auth/resend-otp` — `{ purpose: "register" | "login", countryCode, phone }`
+
+OTP defaults are 6 digits, 300-second expiry, 60-second resend cooldown, 5 verification attempts, and 5 requests per destination per 15-minute window. Override these with the `OTP_*` environment variables. Requests for unknown/existing accounts use generic responses. OTP values are HMAC-SHA256 hashed in the existing `otp_codes` table, previous codes are invalidated, and successfully used codes cannot be replayed. OTP delivery is not available until a provider is configured, except in the explicit local development mode.
 
 Set `FRONTEND_ORIGIN` to the exact frontend origin (or `CORS_ORIGINS` to a comma-separated allowlist). Do not use `*` with credentials. Production cookies are `Secure`; set `NODE_ENV=production` only behind HTTPS. `AUTH_TEST_MODE` defaults to false. Test Mode is forcibly disabled in production even if the variable is set to true.
 
