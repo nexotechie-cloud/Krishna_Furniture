@@ -68,8 +68,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const logout = useCallback(async () => {
-    await api.post('/auth/logout');
     setAuth(null);
+    try { await api.post('/auth/logout'); } catch { /* local customer access is cleared immediately */ }
   }, []);
 
   const value = useMemo(() => ({ auth, loading, refreshAuth, logout }), [auth, loading, refreshAuth, logout]);

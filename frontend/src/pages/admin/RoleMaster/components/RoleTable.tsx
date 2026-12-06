@@ -1,4 +1,5 @@
-import type { Role } from '../../../../types';
+﻿import type { Role } from '../../../../types';
+import AdminIcon from '../../../../components/common/AdminIcon';
 
 interface RoleTableProps {
   roles: Role[];
@@ -74,7 +75,7 @@ const RoleTable = ({ roles, loading, onEdit, onDelete }: RoleTableProps) => {
                       title="Edit role"
                       onClick={() => onEdit(role)}
                     >
-                      ✏️
+                      <AdminIcon name="edit" />
                     </button>
                     <button
                       className="icon-btn delete"
@@ -83,7 +84,7 @@ const RoleTable = ({ roles, loading, onEdit, onDelete }: RoleTableProps) => {
                       onClick={() => onDelete(role.id ?? role.role_id)}
                       style={isSystem ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
                     >
-                      🗑️
+                      <AdminIcon name="delete" />
                     </button>
                   </div>
                 </td>
@@ -97,3 +98,4 @@ const RoleTable = ({ roles, loading, onEdit, onDelete }: RoleTableProps) => {
 };
 
 export default RoleTable;
+

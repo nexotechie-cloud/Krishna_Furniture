@@ -1,12 +1,13 @@
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../auth/AuthContext';
 import './CustomerHeader.css';
 
 const navItems = [
   ['Home', '/'],
-  ['Sofas', '/products'],
+  ['Sofas', '/sofas'],
   ['Mattresses', '/mattresses'],
+  //['My account', '/account'],
   ['Customize', '/customize'],
-  ['My orders', '/orders'],
   ['Custom enquiry', '/custom-enquiry'],
 ] as const;
 
@@ -15,6 +16,9 @@ const CustomerHeader = () => (
 );
 
 const CustomerHeaderContent = () => {
+  const { auth, logout } = useAuth();
+  const navigate = useNavigate();
+  const customerAuthenticated = Boolean(auth?.roles.some(role => role.toLowerCase() === 'customer'));
   return (
   <header className="customer-header">
     <Link className="customer-brand" to="/" aria-label="Krishna Furnitures home">
@@ -23,13 +27,14 @@ const CustomerHeaderContent = () => {
     </Link>
     <nav className="customer-header__nav" aria-label="Main navigation">
       {navItems.map(([label, to]) => <NavLink key={label} to={to}>{label}</NavLink>)}
+      {customerAuthenticated && <NavLink to="/account/orders">My orders</NavLink>}
     </nav>
     <div className="customer-header__actions">
       <Link to="/customer/search" aria-label="Search" title="Search"><SearchIcon /></Link>
-      <Link to="/customer/login" aria-label="Account" title="Account"><AccountIcon /></Link>
+      <Link to={auth ? '/account' : '/login'} aria-label="Account" title="Account"><AccountIcon /></Link>
       <Link to="/customer/cart" aria-label="Shopping bag" title="Shopping bag"><BagIcon /></Link>
       <span className="customer-header__divider" />
-      <Link className="customer-header__admin" to="/admin">Admin</Link>
+      {auth ? <button className="customer-header__admin" type="button" onClick={async () => { const pending = logout(); navigate('/'); await pending; }}>Sign out</button> : <><Link to="/login">Login</Link><Link to="/register">Register</Link></>}
     </div>
   </header>
   );

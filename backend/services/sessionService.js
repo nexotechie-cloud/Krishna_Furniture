@@ -6,12 +6,13 @@ const { COOKIE_NAME, hashSessionToken, sessionCookieOptions } = require('../midd
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
-async function createSession(user, req, res, { testMode = false } = {}) {
+async function createSession(user, req, res, { testMode = false, authMode = 'internal' } = {}) {
   const randomToken = randomBytes(32).toString('base64url');
   const token = testMode ? `test_${randomToken}` : randomToken;
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
   await db.UserSession.create({
     user_id: user.id,
+    auth_mode: authMode,
     refresh_token_hash: hashSessionToken(token),
     user_agent: (req.get('user-agent') || '').slice(0, 255) || null,
     ip_address: req.ip || null,

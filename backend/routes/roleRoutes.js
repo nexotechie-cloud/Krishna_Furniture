@@ -4,9 +4,7 @@ const express = require('express');
 const router = express.Router();
 const roleController = require('../controllers/roleController');
 const { requireCsrfProtection } = require('../middleware/requestSecurity');
-
-// Temporary UI development mode: Role Master endpoints are public until
-// authentication and authorization are brought back in a later phase.
+router.use(require('../middleware/authorizeModule')('roles'));
 router.use(requireCsrfProtection);
 
 router.get('/permissions', roleController.getPermissions);

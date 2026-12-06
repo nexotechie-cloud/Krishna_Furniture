@@ -1,4 +1,5 @@
-import type { User } from '../../../../types';
+﻿import type { User } from '../../../../types';
+import AdminIcon from '../../../../components/common/AdminIcon';
 
 interface UserTableProps {
   users: User[];
@@ -32,9 +33,9 @@ const UserTable = ({ users, loading, onEdit, onDelete }: UserTableProps) => {
           <tr>
             <th style={{ width: '100px' }}>User ID</th>
             <th>Name</th>
+            <th>Phone</th>
             <th>Username</th>
             <th>Email</th>
-            <th style={{ width: '140px' }}>Contact</th>
             <th style={{ width: '140px' }}>Role</th>
             <th style={{ width: '100px' }}>Status</th>
             <th style={{ width: '130px' }}>Actions</th>
@@ -47,9 +48,9 @@ const UserTable = ({ users, loading, onEdit, onDelete }: UserTableProps) => {
                 <span className="user-id">{user.user_id || (user.id != null ? `USR-${String(user.id).padStart(3, '0')}` : '-')}</span>
               </td>
               <td>{user.name || '-'}</td>
+              <td>{user.contact_number || '-'}</td>
               <td>{user.username || '-'}</td>
               <td>{user.email || '-'}</td>
-              <td>{user.contact_number || '-'}</td>
               <td>
                 {user.roles?.length ? user.roles.map(role => role.display_name || role.name).filter(Boolean).join(', ') : user.role || '-'}
               </td>
@@ -67,14 +68,14 @@ const UserTable = ({ users, loading, onEdit, onDelete }: UserTableProps) => {
                     title="Edit user"
                     onClick={() => onEdit(user)}
                   >
-                    ✏️
+                    <AdminIcon name="edit" />
                   </button>
                   <button
                     className="icon-btn delete"
                     title="Delete user"
                     onClick={() => onDelete(user.id ?? user.user_id)}
                   >
-                    🗑️
+                    <AdminIcon name="delete" />
                   </button>
                 </div>
               </td>
@@ -87,3 +88,5 @@ const UserTable = ({ users, loading, onEdit, onDelete }: UserTableProps) => {
 };
 
 export default UserTable;
+
+

@@ -3,6 +3,7 @@
 const express = require('express');
 const controller = require('../controllers/enquiryController');
 const router = express.Router();
+router.use(require('../middleware/authorizeModule')('enquiries'));
 
 router.get('/', controller.list);
 router.get('/:id', controller.getOne);

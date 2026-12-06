@@ -1,6 +1,7 @@
 const express=require('express');
 const c=require('../controllers/sizeController');
 const router=express.Router();
+router.use(require('../middleware/authorizeModule')('sizes', { publicRead: true }));
 router.get('/',c.list);
 router.get('/:id',c.getById);
 router.post('/',c.create);
