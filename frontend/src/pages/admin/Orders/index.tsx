@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AxiosError } from 'axios';
 import { getOrder, getOrders, updateOrder, updateOrderDelivery, updateOrderProduction } from '../../../api/orderApi';
 import type { OrderFilters } from '../../../api/orderApi';
+import OrderWorkflow from './OrderWorkflow';
 import './Orders.css';
 
 type OrderItem = { id: number; product_type: string; product_name: string; sku: string; quantity: number; unit_price: string; line_total: string; variant_name?: string; quality_name?: string; size_name?: string; ProductionOrders?: ProductionJob[] };
@@ -11,11 +12,12 @@ type Order = { id: number; order_no: string; order_date: string; subtotal: strin
 type Stage = { id: number; name: string; sequence_no: number };
 type Summary = { total: number; NEW: number; AWAITING_ADVANCE: number; IN_PRODUCTION: number; READY_FOR_DISPATCH: number; DELIVERED: number; CANCELLED: number };
 type ModalMode = 'view' | 'update' | 'delivery' | 'production';
+type Workflow = { orderId: number; screen: 'view' | 'production' | 'delivery' };
 
 const emptySummary: Summary = { total: 0, NEW: 0, AWAITING_ADVANCE: 0, IN_PRODUCTION: 0, READY_FOR_DISPATCH: 0, DELIVERED: 0, CANCELLED: 0 };
-const statusNames: Record<string, string> = { NEW: 'New', AWAITING_ADVANCE: 'Awaiting Advance', CONFIRMED: 'Confirmed', IN_PRODUCTION: 'In Production', READY_FOR_DISPATCH: 'Ready for Dispatch', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
+const statusNames: Record<string, string> = { NEW: 'New', AWAITING_ADVANCE: 'Awaiting Advance', CONFIRMED: 'Confirmed', IN_PRODUCTION: 'In Production', READY_FOR_DISPATCH: 'Ready for Dispatch', DISPATCHED: 'Dispatched', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
 const paymentNames: Record<string, string> = { PENDING: 'Pending', PARTIAL: 'Partially Paid', PAID: 'Paid', REFUNDED: 'Refunded' };
-const deliveryNames: Record<string, string> = { NOT_SCHEDULED: 'Not scheduled', SCHEDULED: 'Scheduled', DISPATCHED: 'Dispatched', DELIVERED: 'Delivered', FAILED: 'Failed' };
+const deliveryNames: Record<string, string> = { NOT_SCHEDULED: 'Not scheduled', SCHEDULED: 'Scheduled', READY_FOR_DISPATCH: 'Ready for dispatch', DISPATCHED: 'Dispatched', IN_TRANSIT: 'In transit', OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered', FAILED: 'Failed' };
 const statusOptions = Object.entries(statusNames);
 const deliveryOptions = Object.entries(deliveryNames);
 const money = (amount?: string | number) => `₹${Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
@@ -49,16 +51,22 @@ const Orders = () => {
   const [cancelReason, setCancelReason] = useState('');
   const [deliveryForm, setDeliveryForm] = useState({ status: 'NOT_SCHEDULED', scheduled_date: '', carrier_name: '', vehicle_no: '', received_by: '', remarks: '' });
   const [productionForms, setProductionForms] = useState<Record<number, { status: string; production_stage_id: string; expected_completion_date: string; notes: string }>>({});
+  const [workflow, setWorkflow] = useState<Workflow | null>(null);
+  const latestListRequest = useRef(0);
 
   const loadOrders = useCallback(async () => {
+    const requestId = ++latestListRequest.current;
     setLoading(true); setError('');
     try {
       const response = await getOrders(filters);
+      if (requestId !== latestListRequest.current) return;
       setOrders(response.data.data || []); setSummary(response.data.summary || emptySummary); setStages(response.data.stages || []); setPagination(response.data.pagination || { page: 1, page_size: 5, total: 0, pages: 0 });
     } catch (err) {
+      if (requestId !== latestListRequest.current) return;
+      setOrders([]); setSummary(emptySummary); setPagination({ page: 1, page_size: 5, total: 0, pages: 0 });
       const apiError = err as AxiosError<{ message?: string }>;
       setError(apiError.response?.data?.message || 'Unable to load orders. Check the server connection.');
-    } finally { setLoading(false); }
+    } finally { if (requestId === latestListRequest.current) setLoading(false); }
   }, [filters]);
   useEffect(() => { const timer = window.setTimeout(loadOrders, filters.search ? 250 : 0); return () => window.clearTimeout(timer); }, [loadOrders, filters.search]);
 
@@ -105,6 +113,8 @@ const Orders = () => {
   };
   const updateJobForm = (id: number, key: string, value: string) => setProductionForms((current) => ({ ...current, [id]: { ...current[id], [key]: value } }));
 
+  if (workflow) return <OrderWorkflow orderId={workflow.orderId} initialScreen={workflow.screen} stages={stages} onBack={() => setWorkflow(null)} onChanged={loadOrders} />;
+
   return <main className="orders">
     <header className="orders-heading"><div><h1>Order Management</h1><p>Manage orders, payments, production and customer deliveries in one place.</p></div><span className="orders-data-badge"><i /> Live data</span></header>
     {(error || notice) && <div className={`orders-alert ${error ? 'is-error' : ''}`} role="status">{error || notice}<button onClick={() => { setError(''); setNotice(''); }} aria-label="Dismiss">×</button></div>}
@@ -114,7 +124,7 @@ const Orders = () => {
       <div className="orders-filters"><label>Product type<select value={filters.product_type || ''} onChange={(e) => setFilter('product_type', e.target.value)}><option value="">All</option><option value="SOFA">Sofa</option><option value="MATTRESS">Mattress</option></select></label><label>Order status<select value={filters.status || ''} onChange={(e) => setFilter('status', e.target.value)}><option value="">All</option>{statusOptions.map(([value, title]) => <option key={value} value={value}>{title}</option>)}</select></label><label>Payment status<select value={filters.payment_status || ''} onChange={(e) => setFilter('payment_status', e.target.value)}><option value="">All</option>{Object.entries(paymentNames).map(([value, title]) => <option key={value} value={value}>{title}</option>)}</select></label><label>Production stage<select value={filters.production_stage || ''} onChange={(e) => setFilter('production_stage', e.target.value)}><option value="">All</option>{stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}</select></label><label>Delivery status<select value={filters.delivery_status || ''} onChange={(e) => setFilter('delivery_status', e.target.value)}><option value="">All</option>{deliveryOptions.map(([value, title]) => <option key={value} value={value}>{title}</option>)}</select></label><label>From date<input type="date" value={filters.from_date || ''} onChange={(e) => setFilter('from_date', e.target.value)} /></label><label>To date<input type="date" value={filters.to_date || ''} onChange={(e) => setFilter('to_date', e.target.value)} /></label><label>Sort by<select value={filters.sort || 'newest'} onChange={(e) => setFilter('sort', e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest amount</option><option value="lowest">Lowest amount</option></select></label></div>
       <div className="orders-table-wrap"><table className="orders-table"><thead><tr><th>Order / Date</th><th>Customer</th><th>Product</th><th>Amount</th><th>Advance / Balance</th><th>Payment</th><th>Order status</th><th>Expected delivery</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan={9} className="orders-table-empty">Loading orders…</td></tr> : orders.length ? orders.map((order) => {
         const item = order.Items?.[0]; const delivery = order.Deliveries?.[0];
-        return <tr key={order.id}><td><strong className="order-number">{order.order_no}</strong><small>{formatDate(order.order_date)}</small></td><td><strong>{order.CustomerId?.full_name || 'Customer'}</strong><small>{order.CustomerId?.phone || order.CustomerId?.email || '—'}</small></td><td><strong>{item?.product_name || '—'}</strong><small>{item ? `${label(item.product_type)} · Qty ${item.quantity} · ${item.sku}` : 'No items'}</small></td><td><strong>{money(order.total_amount)}</strong></td><td><strong>{money(order.advance_paid)}</strong><small>Due {money(order.balance_due)}</small></td><td><span className={`order-pill payment-${order.payment_status.toLowerCase()}`}>{paymentNames[order.payment_status] || label(order.payment_status)}</span></td><td><span className={`order-pill status-${order.order_status.toLowerCase()}`}>{statusNames[order.order_status] || label(order.order_status)}</span></td><td>{formatDate(order.expected_delivery_date || delivery?.scheduled_date)}</td><td><div className="orders-row-actions"><button onClick={() => openOrderAction(order, 'view')}>View</button><button onClick={() => openOrderAction(order, 'production')}>Production</button><button onClick={() => openOrderAction(order, 'delivery')}>Delivery</button><button onClick={() => openOrderAction(order, 'update')}>Update</button></div></td></tr>;
+        return <tr key={order.id}><td><strong className="order-number">{order.order_no}</strong><small>{formatDate(order.order_date)}</small></td><td><strong>{order.CustomerId?.full_name || 'Customer'}</strong><small>{order.CustomerId?.phone || order.CustomerId?.email || '—'}</small></td><td><strong>{item?.product_name || '—'}</strong><small>{item ? `${label(item.product_type)} · Qty ${item.quantity} · ${item.sku}` : 'No items'}</small></td><td><strong>{money(order.total_amount)}</strong></td><td><strong>{money(order.advance_paid)}</strong><small>Due {money(order.balance_due)}</small></td><td><span className={`order-pill payment-${order.payment_status.toLowerCase()}`}>{paymentNames[order.payment_status] || label(order.payment_status)}</span></td><td><span className={`order-pill status-${order.order_status.toLowerCase()}`}>{statusNames[order.order_status] || label(order.order_status)}</span></td><td>{formatDate(order.expected_delivery_date || delivery?.scheduled_date)}</td><td><div className="orders-row-actions"><button onClick={() => setWorkflow({ orderId: order.id, screen: 'view' })}>View</button><button onClick={() => setWorkflow({ orderId: order.id, screen: 'production' })}>Production</button><button onClick={() => setWorkflow({ orderId: order.id, screen: 'delivery' })}>Delivery</button><button onClick={() => openOrderAction(order, 'update')}>Update</button></div></td></tr>;
       }) : <tr><td colSpan={9} className="orders-table-empty">No orders match the selected filters.</td></tr>}</tbody></table></div>
       <footer className="orders-pagination"><span>Showing {pagination.total ? (pagination.page - 1) * pagination.page_size + 1 : 0}–{Math.min(pagination.page * pagination.page_size, pagination.total)} of {pagination.total} orders</span><div><label>Rows<select value={pagination.page_size} onChange={(e) => setFilter('page_size', Number(e.target.value))}><option value={5}>5</option><option value={10}>10</option><option value={20}>20</option><option value={50}>50</option></select></label><button disabled={pagination.page <= 1 || loading} onClick={() => setFilter('page', pagination.page - 1)}>Previous</button><span>{pagination.pages ? `${pagination.page} / ${pagination.pages}` : '0 / 0'}</span><button disabled={pagination.page >= pagination.pages || loading} onClick={() => setFilter('page', pagination.page + 1)}>Next</button></div></footer>
     </section>

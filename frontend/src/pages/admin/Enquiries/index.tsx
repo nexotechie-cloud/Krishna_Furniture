@@ -56,6 +56,9 @@ const statusLabels: Record<string, string> = {
 };
 const formatMoney = (amount?: string | number) =>
   amount == null ? "" : `₹ ${Number(amount).toLocaleString("en-IN")}`;
+const formatDateTime = (value?: string) => value
+  ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+  : "";
 const dimension = (enquiry: Enquiry) =>
   [
     enquiry.width_in && `${enquiry.width_in}" W`,
@@ -227,7 +230,7 @@ const Enquiries = () => {
       await addEnquiryMessage(selected.id, reply);
       setReply("");
       await loadItems(selected.id);
-      setNotice("Message added.");
+      setNotice("Reply added to the enquiry conversation.");
     } catch {
       setError("Unable to add message.");
     } finally {
@@ -255,12 +258,14 @@ const Enquiries = () => {
   };
 
   const newCount = items.filter((item) => item.status === "NEW").length;
+  const quotedCount = items.filter((item) => item.status === "QUOTED").length;
+  const activeCount = items.filter((item) => item.status === "IN_DISCUSSION").length;
   return (
     <main className="enquiries">
       <header className="enquiries-heading">
         <div>
           <h1>Custom enquiries</h1>
-          <p>Review bespoke requests and share quotations.</p>
+          <p>Manage customer requests, keep conversations clear, and send quotations.</p>
         </div>
         <div className="enquiries-toolbar">
           <input
@@ -283,6 +288,12 @@ const Enquiries = () => {
           </select>
         </div>
       </header>
+      <section className="enquiries-overview" aria-label="Enquiry overview">
+        <article><span className="enquiry-overview-icon">✉</span><div><small>Total enquiries</small><strong>{items.length}</strong></div></article>
+        <article className="is-new"><span className="enquiry-overview-icon">◷</span><div><small>Awaiting review</small><strong>{newCount}</strong></div></article>
+        <article><span className="enquiry-overview-icon">↔</span><div><small>In discussion</small><strong>{activeCount}</strong></div></article>
+        <article><span className="enquiry-overview-icon">₹</span><div><small>Quoted</small><strong>{quotedCount}</strong></div></article>
+      </section>
       {(error || notice) && (
         <div
           className={`enquiries-alert ${error ? "is-error" : ""}`}
@@ -307,8 +318,8 @@ const Enquiries = () => {
       <div className="enquiries-workspace">
         <section className="enquiries-list-panel" aria-label="Enquiry list">
           <div className="enquiries-list-heading">
-            <h2>New enquiries</h2>
-            <span>{newCount} awaiting review</span>
+            <h2>Customer enquiries</h2>
+            <span>{visibleItems.length} shown</span>
           </div>
           <div className="enquiries-list-scroll">
             {loading ? (
@@ -326,11 +337,10 @@ const Enquiries = () => {
                       {item.CustomerId?.full_name || "Customer"}
                     </strong>
                     <small>{item.requirement}</small>
+                    <small className="enquiry-row-date">{formatDateTime(item.created_at)}</small>
                   </span>
                   <span className="enquiry-row-meta">
-                    <small>
-                      {item.city || statusLabels[item.status] || item.status}
-                    </small>
+                    <small className={`enquiry-status-pill status-${item.status.toLowerCase()}`}>{statusLabels[item.status] || item.status}</small>
                     <b aria-hidden="true">›</b>
                   </span>
                 </button>
@@ -355,18 +365,16 @@ const Enquiries = () => {
                 <span className="enquiry-eyebrow">
                   ENQUIRY {selected.enquiry_no}
                 </span>
-                <select
-                  aria-label="Enquiry status"
-                  value={selected.status}
-                  disabled={saving}
-                  onChange={(e) => handleStatus(e.target.value)}
-                >
-                  {Object.entries(statusLabels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                <label className="enquiry-status-control"><span>Status</span><select
+                    aria-label="Enquiry status"
+                    value={selected.status}
+                    disabled={saving}
+                    onChange={(e) => handleStatus(e.target.value)}
+                  >
+                    {Object.entries(statusLabels).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select></label>
               </div>
               <h2>{selected.CustomerId?.full_name || "Customer"}</h2>
               <p className="enquiry-requirement">{selected.requirement}</p>
@@ -425,19 +433,15 @@ const Enquiries = () => {
                   ))}
                 </div>
               ) : null}
-              {selected.Messages?.length ? (
-                <div className="enquiry-messages">
-                  <h3>Conversation</h3>
-                  {selected.Messages.map((item) => (
-                    <p key={item.id}>
-                      <strong>
-                        {item.sender_type === "STAFF" ? "Team" : "Customer"}
-                      </strong>
-                      <span>{item.message}</span>
-                    </p>
-                  ))}
-                </div>
-              ) : null}
+              <section className="enquiry-conversation" aria-label="Enquiry conversation">
+                <header><div><h3>Conversation</h3><p>Customer and team messages for this enquiry.</p></div><span>{selected.Messages?.length || 0} messages</span></header>
+                {selected.Messages?.length ? <div className="enquiry-message-list">{selected.Messages.map((item) => (
+                  <article className={`enquiry-message ${item.sender_type === "STAFF" ? "from-team" : "from-customer"}`} key={item.id}>
+                    <div className="enquiry-message-meta"><strong>{item.sender_type === "STAFF" ? "Your team" : (selected.CustomerId?.full_name || "Customer")}</strong><time>{formatDateTime(item.created_at)}</time></div>
+                    <p>{item.message}</p>
+                  </article>
+                ))}</div> : <div className="enquiry-conversation-empty"><span aria-hidden="true">◌</span><strong>No messages yet</strong><p>Use the reply box below to start the conversation with this customer.</p></div>}
+              </section>
               <form className="enquiry-quote-form" onSubmit={handleQuote}>
                 <label htmlFor="quote-amount">Quotation amount</label>
                 <input
@@ -468,16 +472,9 @@ const Enquiries = () => {
                 </button>
               </form>
               <form className="enquiry-reply-form" onSubmit={handleReply}>
-                <label htmlFor="enquiry-reply">Add a message</label>
-                <div>
-                  <input
-                    id="enquiry-reply"
-                    value={reply}
-                    onChange={(e) => setReply(e.target.value)}
-                    placeholder="Write a follow-up..."
-                  />
-                  <button disabled={saving || !reply.trim()}>Send</button>
-                </div>
+                <div className="enquiry-reply-heading"><div><label htmlFor="enquiry-reply">Reply to customer</label><p>Your reply will appear in the conversation as a team message.</p></div></div>
+                <textarea id="enquiry-reply" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Write a clear reply or ask a follow-up question…" rows={3} />
+                <div className="enquiry-reply-actions"><small>{reply.trim().length} characters</small><button disabled={saving || !reply.trim()}>{saving ? "Sending…" : "Send reply"}</button></div>
               </form>
             </>
           )}

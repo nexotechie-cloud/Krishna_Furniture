@@ -32,6 +32,11 @@ module.exports = (sequelize, DataTypes, Sequelize) => {
         allowNull: false,
         defaultValue: 0,
       },
+      stock_status: {
+        type: DataTypes.ENUM("IN_STOCK", "OUT_OF_STOCK", "LOW_STOCK"),
+        allowNull: false,
+        defaultValue: "IN_STOCK",
+      },
       badge: { type: DataTypes.STRING(40), allowNull: true },
       slug: { type: DataTypes.STRING(160), allowNull: false, unique: true },
       meta_title: { type: DataTypes.STRING(160), allowNull: true },

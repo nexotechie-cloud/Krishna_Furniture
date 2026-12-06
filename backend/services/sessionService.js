@@ -10,7 +10,7 @@ async function createSession(user, req, res, { testMode = false, authMode = 'int
   const randomToken = randomBytes(32).toString('base64url');
   const token = testMode ? `test_${randomToken}` : randomToken;
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-  await db.UserSession.create({
+  const session = await db.UserSession.create({
     user_id: user.id,
     auth_mode: authMode,
     refresh_token_hash: hashSessionToken(token),
@@ -19,7 +19,7 @@ async function createSession(user, req, res, { testMode = false, authMode = 'int
     expires_at: expiresAt
   });
   res.cookie(COOKIE_NAME, token, sessionCookieOptions());
-  return expiresAt;
+  return session;
 }
 
 function clearSessionCookie(res) {

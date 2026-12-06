@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import type { AxiosError } from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { getCustomers, getCustomer } from '../../../api/customerApi';
 import './Customers.css';
 
-type Customer = { id: number; full_name: string; email: string; phone?: string; order_count: number; total_spent: number; Orders?: Array<{ id: number; order_no: string; total_amount: string; order_status: string; order_date: string }>; Addresses?: Array<{ id: number; label?: string; line1: string; line2?: string; city: string; state: string; pincode: string; is_default: boolean }> };
+type Customer = { id: number; full_name: string; email: string; phone?: string; created_at?: string; order_count: number; total_spent: number; Orders?: Array<{ id: number; order_no: string; total_amount: string; order_status: string; order_date: string }>; Addresses?: Array<{ id: number; label?: string; line1: string; line2?: string; city: string; state: string; pincode: string; is_default: boolean }> };
 const initials = (name: string) => name.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 const money = (value: number) => `₹${value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
@@ -14,6 +15,7 @@ const Customers = () => {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const navigate = useNavigate();
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -48,6 +50,7 @@ const Customers = () => {
       <div className="customer-summary"><div><small>Orders</small><strong>{selected.order_count}</strong></div><div><small>Total spent</small><strong>{money(selected.total_spent)}</strong></div></div>
       <h3>Order history</h3>{selected.Orders?.length ? <div className="customer-order-list">{selected.Orders.map((order) => <div key={order.id}><span><strong>{order.order_no}</strong><small>{new Date(order.order_date).toLocaleDateString()}</small></span><span><strong>{money(Number(order.total_amount))}</strong><small>{order.order_status.replaceAll('_', ' ')}</small></span></div>)}</div> : <p className="customers-empty">No orders yet.</p>}
       <h3>Addresses</h3>{selected.Addresses?.length ? selected.Addresses.map((address) => <p className="customer-address" key={address.id}>{address.label ? `${address.label} · ` : ''}{address.line1}{address.line2 ? `, ${address.line2}` : ''}, {address.city}, {address.state} {address.pincode}{address.is_default ? ' · Default' : ''}</p>) : <p className="customers-empty">No saved addresses.</p>}
+      <section className="customer-activity-section"><div><h3>Customer activity</h3><p>Review sign-ins, page visits, product views, and customer actions in one timeline.</p></div><button className="customer-activity-button" onClick={() => { const customerId = selected.id; setSelected(null); navigate(`/admin/customers/${customerId}/activity`); }}>View Activity History <span aria-hidden="true">→</span></button></section>
     </section></div>}
   </main>;
 };
