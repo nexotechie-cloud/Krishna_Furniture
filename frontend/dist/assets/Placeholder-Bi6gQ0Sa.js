@@ -1,0 +1,1 @@
+import{x as e}from"./index-DViEl_Ls.js";var t=e(),n=({title:e})=>(0,t.jsxs)(`div`,{style:{padding:`48px 24px`,textAlign:`center`},children:[(0,t.jsx)(`h1`,{style:{fontSize:`28px`,fontWeight:`600`,color:`#1a1a1a`,margin:`0 0 8px 0`},children:e||`Page`}),(0,t.jsx)(`p`,{style:{color:`#666`,margin:`0 0 24px 0`},children:`This page is under development.`})]});export{n as t};

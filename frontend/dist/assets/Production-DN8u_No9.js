@@ -1,0 +1,1 @@
+import{x as e}from"./index-DViEl_Ls.js";import{t}from"./Placeholder-Bi6gQ0Sa.js";var n=e(),r=()=>(0,n.jsx)(`div`,{className:`production`,children:(0,n.jsx)(t,{title:`Production`})});export{r as default};
