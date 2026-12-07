@@ -112,10 +112,10 @@ exports.verifyRegisterOtp = async (req, res) => {
     });
     const registeredCustomer = await db.Customer.findOne({ where: { email } });
     if (registeredCustomer) await customerActivity.recordRegistration(registeredCustomer).catch(error => console.error('Customer registration activity logging failed:', error));
-    return res.status(201).json({ success: true, message: 'Registration successful', user: publicUser(user) });
-  } catch (error) {
-    return handleAuthError(res, error, 'Unable to complete registration');
-  }
+  //   return res.status(201).json({ success: true, message: 'Registration successful', user: publicUser(user) });
+  // } catch (error) {
+  //   return handleAuthError(res, error, 'Unable to complete registration');
+  // } commanded due to the Live Deployment issue 
     await createSession(user, req, res, { authMode: 'customer' });
     const access = await getUserAccess(user.id, false, true);
     return res.status(201).json({ success: true, message: 'Registration successful', user: publicUser(user), ...access, testModeSession: false });
