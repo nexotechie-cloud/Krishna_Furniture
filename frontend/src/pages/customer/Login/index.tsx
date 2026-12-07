@@ -1,10 +1,8 @@
 
-import api from '../../../api/axios';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, FormEvent } from 'react';
 import type { AxiosError } from 'axios';
-import { NavLink, useNavigate } from 'react-router-dom';
 import api from '../../../api/axios';
 import { useAuth } from '../../../auth/AuthContext';
 import AuthPage from '../layout/AuthPage';
@@ -14,15 +12,12 @@ type OtpResponse = { message?: string; developmentOtp?: string; resendAfter?: nu
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const navigate = useNavigate();
   const location = useLocation();
   const state = location.state as { registered?: boolean } | null;
   const [countryCode, setCountryCode] = useState('+91');
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
-  const [feedback, setFeedback] = useState('');
   const [developmentOtp, setDevelopmentOtp] = useState('');
   const [seconds, setSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
