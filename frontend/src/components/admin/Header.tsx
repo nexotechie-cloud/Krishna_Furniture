@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { isAdminLoginBypassed } from '../../auth/adminBypass';
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -23,7 +24,7 @@ const Header = ({ onMenuClick }: HeaderProps) => {
       <div className="header-avatar">
         {auth?.user.name.slice(0, 2).toUpperCase() || 'AD'}
       </div>
-      <button type="button" className="header-environment" onClick={async () => { await logout(); navigate('/admin/login', { replace: true }); }}>Sign out</button>
+      <button type="button" className="header-environment" onClick={async () => { await logout(); navigate(isAdminLoginBypassed ? '/admin/dashboard' : '/admin/login', { replace: true }); }}>Sign out</button>
     </div>
   </header>
   );

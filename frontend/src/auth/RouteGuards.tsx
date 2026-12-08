@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from './AuthContext';
+import { isAdminLoginBypassed } from './adminBypass';
 
 export const RequireAuth = ({ children }: { children: ReactNode }) => {
   const { auth, loading } = useAuth();
@@ -11,6 +12,7 @@ export const RequireAuth = ({ children }: { children: ReactNode }) => {
 };
 
 export const RequirePermission = ({ permission, children }: { permission: string; children: ReactNode }) => {
+  if (isAdminLoginBypassed) return children;
   const { auth, loading } = useAuth();
   const location = useLocation();
   if (loading) return <div role="status" style={{ padding: 32 }}>Checking your access…</div>;
@@ -29,6 +31,7 @@ export const CustomerRoute = ({ children }: { children: ReactNode }) => {
 };
 
 export const AdminRoute = ({ children }: { children: ReactNode }) => {
+  if (isAdminLoginBypassed) return children;
   const { auth, loading } = useAuth();
   const location = useLocation();
   if (loading) return <div role="status" style={{ padding: 32 }}>Checking your access…</div>;

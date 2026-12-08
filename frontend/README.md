@@ -1,5 +1,11 @@
 # React + Vite
 
+## Temporary admin login bypass
+
+For local testing only, set `VITE_BYPASS_ADMIN_LOGIN=true` in `frontend/.env.local` and restart the Vite dev server. The `/admin` route and all existing admin pages will open without admin login or permission checks, and `/admin/login` will redirect to the dashboard.
+
+To restore normal admin authentication, remove the setting or change it to `VITE_BYPASS_ADMIN_LOGIN=false`, then restart Vite. The bypass only changes frontend routing; it does not create a backend session or grant API permissions. Frontend-only authentication bypass is not secure. Never enable it on a publicly accessible production deployment.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

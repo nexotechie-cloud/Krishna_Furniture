@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { isAdminLoginBypassed } from '../../auth/adminBypass';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -67,7 +68,10 @@ const permissionFor = (path: string) => path.endsWith('/dashboard') ? 'dashboard
 const Sidebar = ({ isOpen, onNavigate }: SidebarProps) => {
   const navigate = useNavigate();
   const { auth } = useAuth();
-  const visibleGroups = menuGroups.map(group => ({ ...group, items: group.items.filter(item => auth?.permissions.includes(permissionFor(item.to))) })).filter(group => group.items.length > 0);
+  const visibleGroups = menuGroups.map(group => ({
+    ...group,
+    items: group.items.filter(item => isAdminLoginBypassed || auth?.permissions.includes(permissionFor(item.to))),
+  })).filter(group => group.items.length > 0);
 
   const handleScreenClick = (toPath: string) => {
     navigate(toPath);

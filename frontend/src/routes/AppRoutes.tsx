@@ -20,6 +20,7 @@ import {
   CustomerRoute,
   RequirePermission,
 } from '../auth/RouteGuards';
+import { isAdminLoginBypassed } from '../auth/adminBypass';
 
 // Lazy-loaded Admin Pages
 const AdminSofasPage = lazy(() => import('../pages/admin/SofaManagement'));
@@ -149,7 +150,10 @@ const AppRoutes = () => (
 
       {/* ================= ADMIN LOGIN ================= */}
 
-      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route
+        path="/admin/login"
+        element={isAdminLoginBypassed ? <Navigate to="/admin/dashboard" replace /> : <AdminLogin />}
+      />
 
       {/* ================= PROTECTED ADMIN ROUTES ================= */}
 

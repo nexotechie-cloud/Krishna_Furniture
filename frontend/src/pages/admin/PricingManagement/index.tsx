@@ -4,6 +4,7 @@ import type { AxiosError } from 'axios';
 import api from '../../../api/axios';
 import AdminIcon from '../../../components/common/AdminIcon';
 import { useAuth } from '../../../auth/AuthContext';
+import { hasPermission } from '../../../auth/permissions';
 import './PricingManagement.css';
 
 type PriceRow = {
@@ -35,7 +36,7 @@ const errorMessage = (error: unknown, fallback: string) => {
 
 const PricingManagement = () => {
   const { auth } = useAuth();
-  const canEdit = Boolean(auth?.permissions.includes('pages.pricing.edit'));
+  const canEdit = hasPermission(auth?.permissions || [], 'pages.pricing.edit');
   const [prices, setPrices] = useState<PriceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
