@@ -1,1 +1,0 @@
-import{x as e}from"./index-DViEl_Ls.js";import{t}from"./Placeholder-Bi6gQ0Sa.js";var n=e(),r=()=>(0,n.jsx)(`div`,{className:`quality-master`,children:(0,n.jsx)(t,{title:`Quality Master`})});export{r as default};
