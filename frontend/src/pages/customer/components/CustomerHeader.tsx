@@ -31,10 +31,15 @@ const CustomerHeaderContent = () => {
     </nav>
     <div className="customer-header__actions">
       <Link to="/customer/search" aria-label="Search" title="Search"><SearchIcon /></Link>
-      <Link to={auth ? '/account' : '/login'} aria-label="Account" title="Account"><AccountIcon /></Link>
+      <Link to={auth ? '/account' : '/customer/login'} aria-label="Account" title="Account"><AccountIcon /></Link>
       <Link to="/customer/cart" aria-label="Shopping bag" title="Shopping bag"><BagIcon /></Link>
       <span className="customer-header__divider" />
-      {auth ? <button className="customer-header__admin" type="button" onClick={async () => { const pending = logout(); navigate('/'); await pending; }}>Sign out</button> : <><Link to="/login">Login</Link><Link to="/register">Register</Link></>}
+      {auth ? <button className="customer-header__admin" type="button" onClick={async () => { const pending = logout(); navigate('/'); await pending; }}>Sign out</button> : <div className="customer-header__auth">
+        {/* Original links used destinations outside the requested customer routes and inherited the icon's fixed width. */}
+        {/* <><Link to="/login">Login</Link><Link to="/register">Register</Link></> */}
+        <Link className="customer-header__login" to="/customer/login">Login</Link>
+        <Link className="customer-header__register" to="/customer/register">Register</Link>
+      </div>}
     </div>
   </header>
   );
