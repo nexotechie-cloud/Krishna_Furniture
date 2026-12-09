@@ -1,42 +1,33 @@
 'use strict';
 
+const { addColumnIfMissing, changeColumnIfDefinitionDiffers } = require('../migration-utils');
+
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.changeColumn('reviews', 'customer_id', {
+    await changeColumnIfDefinitionDiffers(queryInterface, 'reviews', 'customer_id', {
       type: Sequelize.BIGINT.UNSIGNED,
       allowNull: true,
-    });
-    await queryInterface.addColumn('reviews', 'author_type', {
+    }, current => current.allowNull !== true);
+    await addColumnIfMissing(queryInterface, 'reviews', 'author_type', {
       type: Sequelize.ENUM('CUSTOMER', 'ADMIN'),
       allowNull: false,
       defaultValue: 'CUSTOMER',
       after: 'customer_id',
     });
-    await queryInterface.addColumn('reviews', 'display_name', {
+    await addColumnIfMissing(queryInterface, 'reviews', 'display_name', {
       type: Sequelize.STRING(80),
       allowNull: true,
       after: 'author_type',
     });
     await queryInterface.sequelize.query("UPDATE `reviews` SET `status` = 'PUBLISHED' WHERE `status` = 'PENDING'");
-    await queryInterface.changeColumn('reviews', 'status', {
+    await changeColumnIfDefinitionDiffers(queryInterface, 'reviews', 'status', {
       type: Sequelize.ENUM('PENDING', 'PUBLISHED', 'HIDDEN'),
       allowNull: false,
       defaultValue: 'PUBLISHED',
-    });
+    }, current => !String(current.type).includes('PUBLISHED') || current.defaultValue !== 'PUBLISHED');
   },
 
-  async down(queryInterface, Sequelize) {
-    await queryInterface.sequelize.query("DELETE FROM `reviews` WHERE `author_type` = 'ADMIN'");
-    await queryInterface.changeColumn('reviews', 'status', {
-      type: Sequelize.ENUM('PENDING', 'PUBLISHED', 'HIDDEN'),
-      allowNull: false,
-      defaultValue: 'PENDING',
-    });
-    await queryInterface.removeColumn('reviews', 'display_name');
-    await queryInterface.removeColumn('reviews', 'author_type');
-    await queryInterface.changeColumn('reviews', 'customer_id', {
-      type: Sequelize.BIGINT.UNSIGNED,
-      allowNull: false,
-    });
+  async down() {
+    throw new Error('This review schema migration is irreversible in production; review data and columns are not deleted.');
   },
 };

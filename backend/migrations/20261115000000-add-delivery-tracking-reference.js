@@ -1,18 +1,19 @@
 'use strict';
 
+const { addColumnIfMissing, changeColumnIfDefinitionDiffers } = require('../migration-utils');
+
 module.exports = {
-  async up(queryInterface) {
-    await queryInterface.sequelize.query(
-      "ALTER TABLE `deliveries` MODIFY `status` ENUM('NOT_SCHEDULED','SCHEDULED','READY_FOR_DISPATCH','DISPATCHED','IN_TRANSIT','OUT_FOR_DELIVERY','DELIVERED','FAILED') NOT NULL DEFAULT 'NOT_SCHEDULED', ADD COLUMN `tracking_reference` VARCHAR(100) NULL AFTER `carrier_name`;"
-    );
+  async up(queryInterface, Sequelize) {
+    await changeColumnIfDefinitionDiffers(queryInterface, 'deliveries', 'status', {
+      type: Sequelize.ENUM('NOT_SCHEDULED', 'SCHEDULED', 'READY_FOR_DISPATCH', 'DISPATCHED', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED'),
+      allowNull: false, defaultValue: 'NOT_SCHEDULED'
+    }, current => !['READY_FOR_DISPATCH', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].every(value => String(current.type).includes(value)));
+    await addColumnIfMissing(queryInterface, 'deliveries', 'tracking_reference', {
+      type: Sequelize.STRING(100), allowNull: true, after: 'carrier_name'
+    });
   },
 
-  async down(queryInterface) {
-    await queryInterface.sequelize.query(
-      "UPDATE `deliveries` SET `status` = 'SCHEDULED' WHERE `status` IN ('READY_FOR_DISPATCH','IN_TRANSIT','OUT_FOR_DELIVERY');"
-    );
-    await queryInterface.sequelize.query(
-      "ALTER TABLE `deliveries` MODIFY `status` ENUM('NOT_SCHEDULED','SCHEDULED','DISPATCHED','DELIVERED','FAILED') NOT NULL DEFAULT 'NOT_SCHEDULED', DROP COLUMN `tracking_reference`;"
-    );
+  async down() {
+    throw new Error('This schema migration is irreversible in production; status values and columns are not removed.');
   }
 };

@@ -16,8 +16,7 @@ module.exports = {
     }
   },
 
-  async down(queryInterface) {
-    const columns = await queryInterface.describeTable('user_sessions');
-    if (columns.auth_mode) await queryInterface.removeColumn('user_sessions', 'auth_mode');
+  async down() {
+    throw new Error('This repair migration is irreversible in production; existing session data is preserved.');
   }
 };

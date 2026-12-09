@@ -1,8 +1,10 @@
 'use strict';
 
+const { createTableIfMissing, addIndexIfMissing, addConstraintIfMissing } = require('../migration-utils');
+
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.createTable('employees', {
+    await createTableIfMissing(queryInterface, 'employees', {
       id: { type: Sequelize.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true, allowNull: false },
       user_id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: true, unique: true, references: { model: 'users', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'SET NULL' },
       employee_no: { type: Sequelize.STRING(30), allowNull: false, unique: true },
@@ -20,9 +22,9 @@ module.exports = {
       updated_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') },
       deleted_at: { type: Sequelize.DATE(3), allowNull: true }
     });
-    await queryInterface.addIndex('employees', ['employment_status', 'deleted_at'], { name: 'idx_employees_status_deleted' });
+    await addIndexIfMissing(queryInterface, 'employees', ['employment_status', 'deleted_at'], { name: 'idx_employees_status_deleted' });
 
-    await queryInterface.createTable('employee_attendance', {
+    await createTableIfMissing(queryInterface, 'employee_attendance', {
       id: { type: Sequelize.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true, allowNull: false },
       employee_id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: false, references: { model: 'employees', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'CASCADE' },
       attendance_date: { type: Sequelize.DATEONLY, allowNull: false },
@@ -36,10 +38,10 @@ module.exports = {
       created_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') },
       updated_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') }
     });
-    await queryInterface.addConstraint('employee_attendance', { fields: ['employee_id', 'attendance_date'], type: 'unique', name: 'uq_employee_attendance_day' });
-    await queryInterface.addIndex('employee_attendance', ['attendance_date', 'approval_status'], { name: 'idx_employee_attendance_date_approval' });
+    await addConstraintIfMissing(queryInterface, 'employee_attendance', { fields: ['employee_id', 'attendance_date'], type: 'unique', name: 'uq_employee_attendance_day' });
+    await addIndexIfMissing(queryInterface, 'employee_attendance', ['attendance_date', 'approval_status'], { name: 'idx_employee_attendance_date_approval' });
 
-    await queryInterface.createTable('employee_salary_increments', {
+    await createTableIfMissing(queryInterface, 'employee_salary_increments', {
       id: { type: Sequelize.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true, allowNull: false },
       employee_id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: false, references: { model: 'employees', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'CASCADE' },
       previous_salary: { type: Sequelize.DECIMAL(12, 2), allowNull: false },
@@ -53,9 +55,9 @@ module.exports = {
       created_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') },
       updated_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') }
     });
-    await queryInterface.addConstraint('employee_salary_increments', { fields: ['employee_id', 'effective_date'], type: 'unique', name: 'uq_salary_increment_employee_effective_date' });
+    await addConstraintIfMissing(queryInterface, 'employee_salary_increments', { fields: ['employee_id', 'effective_date'], type: 'unique', name: 'uq_salary_increment_employee_effective_date' });
 
-    await queryInterface.createTable('employee_monthly_salaries', {
+    await createTableIfMissing(queryInterface, 'employee_monthly_salaries', {
       id: { type: Sequelize.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true, allowNull: false },
       employee_id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: false, references: { model: 'employees', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'RESTRICT' },
       salary_month: { type: Sequelize.DATEONLY, allowNull: false },
@@ -77,14 +79,11 @@ module.exports = {
       created_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') },
       updated_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') }
     });
-    await queryInterface.addConstraint('employee_monthly_salaries', { fields: ['employee_id', 'salary_month'], type: 'unique', name: 'uq_employee_salary_month' });
-    await queryInterface.addIndex('employee_monthly_salaries', ['salary_month', 'status'], { name: 'idx_monthly_salary_month_status' });
+    await addConstraintIfMissing(queryInterface, 'employee_monthly_salaries', { fields: ['employee_id', 'salary_month'], type: 'unique', name: 'uq_employee_salary_month' });
+    await addIndexIfMissing(queryInterface, 'employee_monthly_salaries', ['salary_month', 'status'], { name: 'idx_monthly_salary_month_status' });
   },
 
-  async down(queryInterface) {
-    await queryInterface.dropTable('employee_monthly_salaries');
-    await queryInterface.dropTable('employee_salary_increments');
-    await queryInterface.dropTable('employee_attendance');
-    await queryInterface.dropTable('employees');
+  async down() {
+    throw new Error('This schema migration is irreversible in production; tables and data are not dropped.');
   }
 };
