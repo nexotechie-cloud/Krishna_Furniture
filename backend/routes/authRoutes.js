@@ -19,6 +19,7 @@ router.post('/login/verify-otp', requireCsrfProtection, authController.verifyLog
 router.post('/resend-otp', requireCsrfProtection, authController.resendOtp);
 router.post('/register', requireCsrfProtection, authController.register);
 router.post('/login', requireCsrfProtection, authController.login);
+router.post('/admin-test-session', requireCsrfProtection, authController.createAdminTestSession);
 router.get('/me', authenticate, authController.getCurrentUser);
 router.post('/logout', authenticate, requireCsrfProtection, authController.logout);
 

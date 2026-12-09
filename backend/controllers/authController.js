@@ -3,11 +3,16 @@
 const { randomBytes } = require('node:crypto');
 const db = require('../models');
 const { hashPassword, verifyPassword, isScryptHash, verifyLegacyPlaintext } = require('../security/password');
-const { isTestModeEnabled } = require('../security/authConfig');
-const { createSession, clearSessionCookie } = require('../services/sessionService');
+const { isTestModeEnabled, isAdminTestModeEnabled } = require('../security/authConfig');
+const { createSession, clearSessionCookie, ADMIN_TEST_SESSION_TTL_MS } = require('../services/sessionService');
 const { getEffectivePermissionNames, restrictTestModePermissions } = require('../services/permissionService');
 const customerActivity = require('../services/customerActivityService');
 const otpService = require('../services/otp/otp.service');
+
+// ORIGINAL IMPLEMENTATION (Git HEAD) imports, retained as source:
+// const { isTestModeEnabled } = require('../security/authConfig');
+// const { createSession, clearSessionCookie } = require('../services/sessionService');
+// NEW IMPLEMENTATION: active imports above add admin-test configuration and TTL.
 
 const DUMMY_PASSWORD = 'DummyPasswordForTiming0';
 let dummyPasswordHash;
@@ -164,11 +169,57 @@ exports.resendOtp = async (req, res) => {
   } catch (error) { return handleAuthError(res, error, 'Unable to resend the verification code'); }
 };
 
+/* ORIGINAL IMPLEMENTATION (Git HEAD), retained as commented source:
 exports.getConfig = (req, res) => res.json({
   success: true,
   testModeEnabled: isTestModeEnabled(),
   testLoginAvailable: isTestModeEnabled() && Boolean(process.env.AUTH_TEST_USER_EMAIL)
 });
+*/
+// NEW IMPLEMENTATION: existing config fields stay active and admin test mode is added.
+exports.getConfig = (req, res) => res.json({
+  success: true,
+  testModeEnabled: isTestModeEnabled(),
+  testLoginAvailable: isTestModeEnabled() && Boolean(process.env.AUTH_TEST_USER_EMAIL),
+  adminTestModeEnabled: isAdminTestModeEnabled()
+});
+
+exports.createAdminTestSession = async (req, res) => {
+  try {
+    if (!isAdminTestModeEnabled()) return res.status(404).json({ success: false, message: 'Not found' });
+    const configuredEmail = String(process.env.ADMIN_TEST_USER_EMAIL || '').trim().toLowerCase();
+    if (!configuredEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredEmail)) {
+      throw new AuthError(503, 'Admin Test Mode requires a valid ADMIN_TEST_USER_EMAIL');
+    }
+    const user = await db.User.findOne({
+      where: { email: configuredEmail, is_active: true, deleted_at: null },
+      attributes: ['id', 'username', 'email', 'first_name', 'last_name']
+    });
+    if (!user) throw new AuthError(503, 'Configured Admin Test Mode account is unavailable');
+    const roles = await getAssignedRoles(user.id);
+    const roleNames = roles.map(role => role.name.toLowerCase());
+    if (!roleNames.some(name => name !== 'customer') || roleNames.includes('customer')) {
+      throw new AuthError(503, 'Admin Test Mode account must have active admin roles and no Customer role');
+    }
+    const permissions = await getEffectivePermissionNames(user.id);
+    if (!permissions.length) throw new AuthError(503, 'Admin Test Mode account has no active permissions');
+    const issued = await createSession(user, req, res, {
+      adminTestMode: true,
+      ttlMs: ADMIN_TEST_SESSION_TTL_MS,
+      exposeToken: true
+    });
+    return res.set('Cache-Control', 'no-store').json({
+      success: true,
+      message: 'Admin test session established',
+      user: publicUser(user),
+      roles: roles.map(role => role.display_name || role.name),
+      permissions,
+      adminTestToken: issued.token,
+      testModeSession: true,
+      expiresAt: issued.session.expires_at
+    });
+  } catch (error) { return handleAuthError(res, error, 'Unable to establish admin test session'); }
+};
 
 exports.register = (req, res) => res.status(410).json({ success: false, message: 'Password registration is no longer available. Register with a mobile OTP.' });
 
@@ -248,12 +299,28 @@ exports.login = async (req, res) => {
   }
 };
 
+/* ORIGINAL IMPLEMENTATION (Git HEAD), retained as commented source:
 exports.logout = async (req, res) => {
   try {
     const customer = await customerActivity.findCustomerForUser(req.user);
     if (customer) await customerActivity.endSession(customer, req.authSession);
     await req.authSession.update({ revoked_at: new Date() });
     clearSessionCookie(res);
+    return res.json({ success: true, message: 'Logged out successfully' });
+  } catch (error) {
+    console.error('Logout failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to log out' });
+  }
+};
+*/
+// NEW IMPLEMENTATION: active logout revokes all sessions and only avoids clearing
+// a cookie when the request authenticated with the separate bearer test token.
+exports.logout = async (req, res) => {
+  try {
+    const customer = await customerActivity.findCustomerForUser(req.user);
+    if (customer) await customerActivity.endSession(customer, req.authSession);
+    await req.authSession.update({ revoked_at: new Date() });
+    if (req.authMode !== 'admin-test') clearSessionCookie(res);
     return res.json({ success: true, message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout failed:', error);

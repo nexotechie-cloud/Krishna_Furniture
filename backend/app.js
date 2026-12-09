@@ -21,7 +21,8 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "X-CSRF-Protection"],
+    // ORIGINAL IMPLEMENTATION (Git HEAD): allowedHeaders: ["Content-Type", "X-CSRF-Protection"],
+    allowedHeaders: ["Content-Type", "X-CSRF-Protection", "Authorization"],
   }),
 );
 app.use(express.json({ limit: "20kb", strict: true }));
