@@ -90,9 +90,9 @@ The account must have only the default `Customer` role. Test sessions derive per
 
 ### Protected admin testing session
 
-For an isolated, access-controlled local development or automated test environment, set `NODE_ENV=development` (or `test`), `ADMIN_TEST_MODE=true`, and `ADMIN_TEST_USER_EMAIL` to a dedicated, active backend user that already has an active admin role and the required permissions through the existing role mappings. Set the frontend `VITE_BYPASS_ADMIN_LOGIN=true` as well. When the browser enters an admin route, the frontend calls `POST /api/auth/admin-test-session`; the request accepts no identity or role fields. The API issues a random, database-backed opaque session token for that configured user, valid for one hour, and returns the user's current database-derived roles and permissions. The frontend keeps the token in memory and sends it as a Bearer token only while on an `/admin` route. The API continues to validate the session, user status, role, and permission for each protected operation. No schema or role mappings are changed.
+For an isolated, access-controlled test environment, set `ADMIN_TEST_MODE=true` and `ADMIN_TEST_USER_EMAIL` to a dedicated, active backend user that already has an active admin role and the required permissions through the existing role mappings. This setting works regardless of `NODE_ENV`. Set the frontend `VITE_BYPASS_ADMIN_LOGIN=true` as well. When the browser enters an admin route, the frontend calls `POST /api/auth/admin-test-session`; the request accepts no identity or role fields. The API issues a random, database-backed opaque session token for that configured user, valid for one hour, and returns the user's current database-derived roles and permissions. The frontend keeps the token in memory and sends it as a Bearer token only while on an `/admin` route. The API continues to validate the session, user status, role, and permission for each protected operation. No schema or role mappings are changed.
 
-`ADMIN_TEST_MODE` defaults to false and is available only when `NODE_ENV` is `development` or `test`. Do not enable it on a public deployment; use it only where network access is already restricted to the test team. To disable it, set `ADMIN_TEST_MODE=false` and restart the API; outstanding admin test tokens are rejected immediately. The existing `AUTH_TEST_MODE` remains a separate customer test flow.
+`ADMIN_TEST_MODE` defaults to false and is controlled independently of `NODE_ENV`. Keep it false on the public production deployment. Enable it only on an access-restricted test deployment, such as UAT, for the test team. To disable it, set `ADMIN_TEST_MODE=false` and restart the API; outstanding admin test tokens are rejected immediately. The existing `AUTH_TEST_MODE` remains a separate customer test flow.
 
 ### Initial administrator setup
 
@@ -108,7 +108,7 @@ The script assigns the existing account the system Administrator role and its ca
 ### API endpoints
 
 - `GET /api/auth/config` reports backend Test Mode availability.
-- `POST /api/auth/admin-test-session` issues a short-lived test admin session only when backend `ADMIN_TEST_MODE=true`, `NODE_ENV` is `development` or `test`, and the configured test user is an active admin.
+- `POST /api/auth/admin-test-session` issues a short-lived test admin session only when backend `ADMIN_TEST_MODE=true` and the configured test user is an active admin.
 - `POST /api/auth/register` validates and creates a Customer account, hashes its password, and starts a session.
 - `POST /api/auth/login` validates credentials, or accepts `{ "testMode": true }` only when backend Test Mode is enabled.
 - `GET /api/auth/me` returns the authenticated user's safe profile, roles, and effective role permissions.

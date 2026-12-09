@@ -6,9 +6,7 @@ function isTestModeEnabled() {
 }
 
 function isAdminTestModeEnabled() {
-  const nodeEnv = String(process.env.NODE_ENV || '').toLowerCase();
-  return ['development', 'test'].includes(nodeEnv)
-    && String(process.env.ADMIN_TEST_MODE || '').toLowerCase() === 'true';
+  return String(process.env.ADMIN_TEST_MODE || '').toLowerCase() === 'true';
 }
 
 function getAllowedOrigins() {
