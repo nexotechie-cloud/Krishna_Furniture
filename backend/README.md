@@ -21,6 +21,7 @@ Copy `.env.example` to `.env` and set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`
 ```bash
 npm run db:migrate
 ```
+The production `npm start` command runs pending Sequelize migrations before starting the API. Configure Render's root directory as `backend` (or use `cd backend` in its build/start commands) and provide the TiDB connection variables. The migration is also safe to run manually; confirm it completed before directing traffic to a deployment that uses the updated session model.
 Undo the most recent migration:
 ```bash
 npm run db:migrate:undo
