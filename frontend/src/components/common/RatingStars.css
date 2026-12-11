@@ -1,0 +1,1 @@
+.rating-stars-display{display:inline-flex;align-items:center;white-space:nowrap;color:#c47825;letter-spacing:0}.review-rating-star{position:relative;display:inline-block;flex:none;width:1em;height:1.12em;line-height:1}.review-rating-star-empty{color:#e5e9e6}.review-rating-star-fill{position:absolute;inset:0 auto 0 0;overflow:hidden;color:#c47825;white-space:nowrap}

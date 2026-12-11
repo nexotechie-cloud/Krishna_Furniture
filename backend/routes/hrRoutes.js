@@ -6,6 +6,7 @@ const controller = require('../controllers/hrSalaryController');
 const router = express.Router();
 
 router.get('/employees', controller.listEmployees);
+router.post('/employees/upload-photo', express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }), controller.uploadEmployeePhoto);
 router.post('/employees', controller.createEmployee);
 router.get('/employees/:id', controller.getEmployee);
 router.patch('/employees/:id', controller.updateEmployee);
@@ -22,6 +23,7 @@ router.patch('/attendance/:attendanceId', controller.updateAttendance);
 router.delete('/attendance/:attendanceId', controller.deleteAttendance);
 
 router.get('/salaries', controller.listSalaries);
+router.get('/salaries/export', controller.exportSalaries);
 router.post('/salaries/accrue', controller.accrueSalaries);
 router.get('/salaries/:salaryId', controller.getSalary);
 router.patch('/salaries/:salaryId/status', controller.updateSalaryStatus);

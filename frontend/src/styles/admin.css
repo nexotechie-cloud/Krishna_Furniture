@@ -421,6 +421,52 @@
   }
 }
 
+@media (max-width: 560px) {
+  .admin-sidebar {
+    width: 64px;
+  }
+
+  .sidebar-brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .brand-text,
+  .sidebar-group-title,
+  .sidebar-label,
+  .sidebar-bottom .user-details,
+  .sidebar-bottom .user-menu-button {
+    display: none;
+  }
+
+  .sidebar-navigation {
+    padding: 12px 5px;
+  }
+
+  .sidebar-group {
+    margin-bottom: 12px;
+  }
+
+  .sidebar-link {
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+  }
+
+  .sidebar-icon {
+    width: 100%;
+  }
+
+  .sidebar-bottom {
+    padding: 10px 5px;
+  }
+
+  .sidebar-user {
+    justify-content: center;
+    padding: 4px 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .admin-sidebar {
     transition: none;

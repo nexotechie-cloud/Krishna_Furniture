@@ -14,7 +14,7 @@ module.exports = (sequelize, DataTypes, Sequelize) => sequelize.define('Employee
   gross_earnings: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
   deductions: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
   net_salary: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
-  status: { type: DataTypes.ENUM('IN_PROGRESS', 'PENDING_REVIEW', 'APPROVED', 'PAID'), allowNull: false, defaultValue: 'IN_PROGRESS' },
+  status: { type: DataTypes.ENUM('PENDING', 'PAID'), allowNull: false, defaultValue: 'PENDING' },
   calculated_at: { type: DataTypes.DATE, allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') },
   status_updated_at: { type: DataTypes.DATE, allowNull: true },
   paid_at: { type: DataTypes.DATE, allowNull: true },

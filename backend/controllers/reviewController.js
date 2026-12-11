@@ -116,8 +116,8 @@ exports.createAdminReview = async (req, res) => {
   const comment = String(req.body.comment || "").trim();
   if (!["SOFA", "MATTRESS"].includes(type) || !Number.isSafeInteger(productId) || productId < 1)
     return res.status(400).json({ success: false, message: "Choose a valid product" });
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5)
-    return res.status(400).json({ success: false, message: "Rating must be between 1 and 5" });
+  if (!Number.isFinite(rating) || rating < 0.5 || rating > 5 || !Number.isInteger(rating * 2))
+    return res.status(400).json({ success: false, message: "Rating must be between 0.5 and 5 in half-star increments" });
   if (!comment || comment.length > 5000)
     return res.status(400).json({ success: false, message: "Review text is required (up to 5000 characters)" });
   try {
@@ -125,12 +125,10 @@ exports.createAdminReview = async (req, res) => {
     const product = await model.findOne({ where: { id: productId, status: "ACTIVE", deleted_at: null }, attributes: ["id"] });
     if (!product) return res.status(404).json({ success: false, message: "Published product not found" });
     const usedNames = new Set((await Review.findAll({ where: { author_type: "ADMIN" }, attributes: ["display_name"], raw: true })).map((r) => r.display_name));
-    let displayName;
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      const candidate = `${penNames[randomInt(penNames.length)]} ${randomInt(100000, 1000000)}`;
-      if (!usedNames.has(candidate)) { displayName = candidate; break; }
-    }
-    if (!displayName) displayName = `Guest ${Date.now()} ${randomInt(100000, 1000000)}`;
+    const availableNames = penNames.filter((name) => !usedNames.has(name));
+    const displayName = availableNames.length
+      ? availableNames[randomInt(availableNames.length)]
+      : penNames[randomInt(penNames.length)];
     const review = await Review.create({ customer_id: null, author_type: "ADMIN", display_name: displayName, [type === "SOFA" ? "sofa_model_id" : "mattress_id"]: productId, rating, comment, status: "PUBLISHED", published_at: new Date() });
     res.status(201).json({ success: true, data: review });
   } catch (error) {

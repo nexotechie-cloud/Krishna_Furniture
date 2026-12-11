@@ -1,15 +1,21 @@
 'use strict';
 
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const crypto = require('node:crypto');
 const db = require('../models');
 const { Op } = require('sequelize');
 const { Employee, EmployeeAttendance, EmployeeMonthlySalary, EmployeeSalaryIncrement, User } = db;
 
 const attendanceStatuses = ['PRESENT', 'HALF_DAY', 'PAID_LEAVE', 'UNPAID_LEAVE', 'ABSENT'];
 const approvalStatuses = ['PENDING', 'APPROVED', 'REJECTED'];
-const salaryStatuses = ['IN_PROGRESS', 'PENDING_REVIEW', 'APPROVED', 'PAID'];
-const salaryTransitions = { IN_PROGRESS: ['IN_PROGRESS', 'PENDING_REVIEW'], PENDING_REVIEW: ['PENDING_REVIEW', 'IN_PROGRESS', 'APPROVED'], APPROVED: ['APPROVED', 'PAID'], PAID: ['PAID'] };
+const salaryStatuses = ['PENDING', 'PAID'];
+const salaryTransitions = { PENDING: ['PENDING', 'PAID'], PAID: ['PAID', 'PENDING'] };
+const salaryFrequencies = ['MONTHLY', 'YEARLY', 'DAILY'];
+const employeePhotoDirectory = path.join(__dirname, '..', 'uploads', 'employees', 'images');
 const validDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
 const validMonth = (value) => typeof value === 'string' && /^\d{4}-\d{2}$/.test(value) && Number(value.slice(5, 7)) >= 1 && Number(value.slice(5, 7)) <= 12;
+const validEmployeePhotoUrl = (value) => value == null || (typeof value === 'string' && /^\/uploads\/employees\/images\/[\w.-]+$/.test(value));
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const replyError = (res, error, message) => {
   console.error(`${message}:`, error);
@@ -37,13 +43,14 @@ const workingDaysInMonth = (year, monthNumber) => {
 const fullName = (employee) => `${employee.first_name || ''} ${employee.last_name || ''}`.trim();
 
 const rateAtDate = (employee, increments, date) => {
+  if (employee.salary_effective_from && employee.salary_effective_from > date) return 0;
   const applicable = increments.filter((increment) => increment.effective_date <= date).sort((a, b) => a.effective_date.localeCompare(b.effective_date));
   if (applicable.length) return Number(applicable[applicable.length - 1].revised_salary);
   const first = [...increments].sort((a, b) => a.effective_date.localeCompare(b.effective_date))[0];
   return first ? Number(first.previous_salary) : Number(employee.current_salary);
 };
 
-const getMonthCalculation = async (employee, month, existing, transaction) => {
+const getMonthCalculation = async (employee, month, existing, transaction, requestedWorkingDays) => {
   const bounds = monthBounds(month);
   const attendance = await EmployeeAttendance.findAll({
     where: { employee_id: employee.id, attendance_date: { [Op.between]: [bounds.start, bounds.asOf] }, approval_status: 'APPROVED' },
@@ -51,37 +58,41 @@ const getMonthCalculation = async (employee, month, existing, transaction) => {
   });
   const increments = await EmployeeSalaryIncrement.findAll({ where: { employee_id: employee.id }, attributes: ['effective_date', 'previous_salary', 'revised_salary'], raw: true, transaction });
   const counts = { PRESENT: 0, HALF_DAY: 0, PAID_LEAVE: 0, UNPAID_LEAVE: 0, ABSENT: 0 };
-  let overtimeAmount = 0;
-  let deductions = 0;
   for (const row of attendance) {
     counts[row.status] += 1;
-    overtimeAmount += Number(row.overtime_amount || 0);
-    deductions += Number(row.deduction_amount || 0);
   }
-  const payUnits = counts.PRESENT + counts.PAID_LEAVE + counts.HALF_DAY * 0.5;
-  const plannedDays = workingDaysInMonth(bounds.year, bounds.monthNumber);
-  const salaryRate = rateAtDate(employee, increments, bounds.end);
-  const baseEarnings = plannedDays ? (salaryRate / plannedDays) * payUnits : 0;
-  const gross = roundMoney(baseEarnings + overtimeAmount);
-  const deductionTotal = roundMoney(deductions);
   const snapshot = existing?.toJSON ? existing.toJSON() : existing;
-  const frozenSnapshot = snapshot && ['APPROVED', 'PAID'].includes(snapshot.status);
+  const savedWorkingDays = Number(snapshot?.working_days || 0);
+  const isPaidSnapshot = snapshot?.status === 'PAID';
+  const plannedDays = isPaidSnapshot && savedWorkingDays > 0
+    ? savedWorkingDays
+    : Number(requestedWorkingDays) > 0
+      ? Number(requestedWorkingDays)
+      : savedWorkingDays > 0 ? savedWorkingDays : workingDaysInMonth(bounds.year, bounds.monthNumber);
+  const effectiveSalary = rateAtDate(employee, increments, bounds.end);
+  const salaryFrequency = employee.salary_frequency || 'MONTHLY';
+  const salaryRate = roundMoney(salaryFrequency === 'YEARLY' ? effectiveSalary / 12 : salaryFrequency === 'DAILY' ? effectiveSalary * plannedDays : effectiveSalary);
+  const absentUnits = roundMoney(counts.ABSENT + counts.UNPAID_LEAVE + (counts.HALF_DAY * 0.5));
+  const gross = roundMoney(salaryRate);
+  const perDayRate = salaryFrequency === 'DAILY' ? effectiveSalary : plannedDays ? salaryRate / plannedDays : 0;
+  const deductionTotal = roundMoney(perDayRate * absentUnits);
+  const frozenSnapshot = isPaidSnapshot;
   const values = {
     employee_id: employee.id, salary_month: bounds.start,
-    working_days: attendance.length, present_days: counts.PRESENT, half_days: counts.HALF_DAY,
-    paid_leave_days: counts.PAID_LEAVE, unpaid_leave_days: counts.UNPAID_LEAVE, absent_days: counts.ABSENT,
-    overtime_amount: roundMoney(overtimeAmount), gross_earnings: gross, deductions: deductionTotal,
-    net_salary: roundMoney(gross - deductionTotal), calculated_at: new Date()
+    working_days: plannedDays, present_days: counts.PRESENT, half_days: counts.HALF_DAY,
+    paid_leave_days: counts.PAID_LEAVE, unpaid_leave_days: counts.UNPAID_LEAVE, absent_days: absentUnits,
+    overtime_amount: 0, gross_earnings: gross, deductions: deductionTotal,
+    net_salary: roundMoney(Math.max(0, gross - deductionTotal)), calculated_at: new Date()
   };
   if (frozenSnapshot) {
-    for (const field of ['working_days', 'present_days', 'half_days', 'paid_leave_days', 'unpaid_leave_days', 'absent_days', 'overtime_amount', 'gross_earnings', 'deductions', 'net_salary']) {
+    for (const field of ['present_days', 'half_days', 'paid_leave_days', 'unpaid_leave_days', 'absent_days', 'overtime_amount', 'gross_earnings', 'deductions', 'net_salary']) {
       values[field] = snapshot[field];
     }
   }
   return {
     ...values,
     id: snapshot?.id || null,
-    status: snapshot?.status || 'IN_PROGRESS',
+    status: snapshot?.status || 'PENDING',
     status_updated_at: snapshot?.status_updated_at || null,
     paid_at: snapshot?.paid_at || null,
     notes: snapshot?.notes || null,
@@ -105,9 +116,41 @@ exports.listEmployees = async (req, res) => {
       { last_name: { [Op.like]: `%${search}%` } }, { email: { [Op.like]: `%${search}%` } }
     ];
     const employees = await Employee.findAll({ where, order: [['first_name', 'ASC'], ['last_name', 'ASC']] });
-    const data = employees.map((employee) => ({ ...employee.toJSON(), full_name: fullName(employee) }));
+    const increments = employees.length ? await EmployeeSalaryIncrement.findAll({
+      where: { employee_id: { [Op.in]: employees.map((employee) => employee.id) } },
+      order: [['effective_date', 'ASC'], ['id', 'ASC']],
+    }) : [];
+    const incrementsByEmployee = new Map();
+    for (const increment of increments) {
+      const history = incrementsByEmployee.get(String(increment.employee_id)) || [];
+      history.push(increment);
+      incrementsByEmployee.set(String(increment.employee_id), history);
+    }
+    const today = dateString(new Date());
+    const data = employees.map((employee) => {
+      const history = incrementsByEmployee.get(String(employee.id)) || [];
+      return { ...employee.toJSON(), full_name: fullName(employee), current_salary: rateAtDate(employee, history, today), has_salary_increments: history.length > 0 };
+    });
     res.json({ success: true, data, filters: { departments: [...new Set(data.map((employee) => employee.department))].sort(), designations: [...new Set(data.map((employee) => employee.designation))].sort() } });
   } catch (error) { replyError(res, error, 'Failed to retrieve employees'); }
+};
+
+exports.uploadEmployeePhoto = async (req, res) => {
+  try {
+    const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const signatures = {
+      'image/jpeg': { extension: '.jpg', valid: (buffer) => buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[buffer.length - 2] === 0xff && buffer[buffer.length - 1] === 0xd9 },
+      'image/png': { extension: '.png', valid: (buffer) => buffer.length > 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) },
+      'image/webp': { extension: '.webp', valid: (buffer) => buffer.length > 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP' },
+    };
+    const signature = signatures[mime];
+    if (!signature || !Buffer.isBuffer(req.body) || !req.body.length || !signature.valid(req.body)) return res.status(400).json({ success: false, message: 'Upload a valid JPEG, PNG, or WebP employee photo.' });
+    if (req.body.length > 5 * 1024 * 1024) return res.status(400).json({ success: false, message: 'Employee photo must be 5 MB or smaller.' });
+    await fs.mkdir(employeePhotoDirectory, { recursive: true });
+    const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${signature.extension}`;
+    await fs.writeFile(path.join(employeePhotoDirectory, filename), req.body, { flag: 'wx' });
+    res.status(201).json({ success: true, data: { photo_url: `/uploads/employees/images/${filename}` } });
+  } catch (error) { replyError(res, error, 'Failed to upload employee photo'); }
 };
 
 exports.createEmployee = async (req, res) => {
@@ -117,14 +160,17 @@ exports.createEmployee = async (req, res) => {
     const department = String(req.body.department || '').trim();
     const designation = String(req.body.designation || '').trim();
     const salary = Number(req.body.current_salary);
-    if (!employeeNo || !firstName || !department || !designation || !Number.isFinite(salary) || salary <= 0) return res.status(400).json({ success: false, message: 'Employee number, name, department, designation, and a positive salary are required' });
+    const salaryFrequency = String(req.body.salary_frequency || 'MONTHLY').toUpperCase();
+    if (!employeeNo || !firstName || !department || !designation || !Number.isFinite(salary) || salary <= 0 || !salaryFrequencies.includes(salaryFrequency)) return res.status(400).json({ success: false, message: 'Employee number, name, department, designation, valid salary frequency, and a positive salary are required' });
     if (req.body.joined_on && !validDate(req.body.joined_on)) return res.status(400).json({ success: false, message: 'Join date must be a valid YYYY-MM-DD date' });
+    if (req.body.salary_effective_from && !validDate(req.body.salary_effective_from)) return res.status(400).json({ success: false, message: 'Salary effective date must be a valid YYYY-MM-DD date' });
+    if (!validEmployeePhotoUrl(req.body.photo_url)) return res.status(400).json({ success: false, message: 'Employee photo must be uploaded through the employee photo upload endpoint' });
     const employee = await Employee.create({
       user_id: req.body.user_id || null, employee_no: employeeNo, first_name: firstName,
       last_name: String(req.body.last_name || '').trim() || null, email: String(req.body.email || '').trim() || null,
-      phone: String(req.body.phone || '').trim() || null, department, designation,
+      phone: String(req.body.phone || '').trim() || null, photo_url: req.body.photo_url || null, department, designation,
       employment_status: req.body.employment_status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
-      salary_frequency: 'MONTHLY', current_salary: roundMoney(salary), joined_on: req.body.joined_on || null
+      salary_frequency: salaryFrequency, current_salary: roundMoney(salary), joined_on: req.body.joined_on || null, salary_effective_from: req.body.salary_effective_from || null
     });
     res.status(201).json({ success: true, data: { ...employee.toJSON(), full_name: fullName(employee) } });
   } catch (error) { replyError(res, error, 'Failed to create employee'); }
@@ -144,9 +190,28 @@ exports.updateEmployee = async (req, res) => {
   try {
     const employee = await Employee.findOne({ where: { id: req.params.id, deleted_at: null } });
     if (!employee) return res.status(404).json({ success: false, message: 'Employee not found' });
-    const allowed = ['employee_no', 'first_name', 'last_name', 'email', 'phone', 'department', 'designation', 'employment_status', 'joined_on'];
+    const allowed = ['employee_no', 'first_name', 'last_name', 'email', 'phone', 'photo_url', 'department', 'designation', 'employment_status', 'joined_on', 'salary_effective_from'];
     const updates = {};
     for (const field of allowed) if (req.body[field] !== undefined) updates[field] = typeof req.body[field] === 'string' ? req.body[field].trim() : req.body[field];
+    if (req.body.current_salary !== undefined) {
+      const salary = Number(req.body.current_salary);
+      if (!Number.isFinite(salary) || salary <= 0) return res.status(400).json({ success: false, message: 'Monthly salary must be a positive amount' });
+      const hasIncrements = await EmployeeSalaryIncrement.count({ where: { employee_id: employee.id } });
+      if (hasIncrements) return res.status(400).json({ success: false, message: 'This employee has salary increment history. Add a dated increment to change the salary without rewriting that history.' });
+      updates.current_salary = roundMoney(salary);
+    }
+    if (req.body.salary_frequency !== undefined) {
+      const frequency = String(req.body.salary_frequency).toUpperCase();
+      if (!salaryFrequencies.includes(frequency)) return res.status(400).json({ success: false, message: 'Choose Monthly, Yearly, or Daily salary frequency' });
+      if (frequency !== employee.salary_frequency && await EmployeeSalaryIncrement.count({ where: { employee_id: employee.id } })) return res.status(400).json({ success: false, message: 'Salary frequency cannot change after increment history exists. Add an effective-dated increment instead.' });
+      updates.salary_frequency = frequency;
+    }
+    if (updates.salary_effective_from && !validDate(updates.salary_effective_from)) return res.status(400).json({ success: false, message: 'Salary effective date must be a valid YYYY-MM-DD date' });
+    if (updates.salary_effective_from !== undefined && updates.salary_effective_from !== employee.salary_effective_from && await EmployeeSalaryIncrement.count({ where: { employee_id: employee.id } })) return res.status(400).json({ success: false, message: 'Salary effective date cannot change after increment history exists.' });
+    for (const field of ['employee_no', 'first_name', 'department', 'designation']) {
+      if (updates[field] !== undefined && !updates[field]) return res.status(400).json({ success: false, message: `${field.replaceAll('_', ' ')} is required` });
+    }
+    if (updates.photo_url !== undefined && !validEmployeePhotoUrl(updates.photo_url)) return res.status(400).json({ success: false, message: 'Employee photo must be uploaded through the employee photo upload endpoint' });
     if (updates.joined_on && !validDate(updates.joined_on)) return res.status(400).json({ success: false, message: 'Join date must be a valid YYYY-MM-DD date' });
     if (updates.employment_status && !['ACTIVE', 'INACTIVE'].includes(updates.employment_status)) return res.status(400).json({ success: false, message: 'Invalid employment status' });
     await employee.update(updates);
@@ -202,12 +267,13 @@ exports.createIncrement = async (req, res) => {
     const employee = await Employee.findOne({ where: { id: req.params.id, deleted_at: null } });
     if (!employee) { await transaction.rollback(); return res.status(404).json({ success: false, message: 'Employee not found' }); }
     const { effectiveDate, percentage, reason } = validateIncrement(req.body);
+    if (employee.salary_effective_from && effectiveDate < employee.salary_effective_from) { await transaction.rollback(); return res.status(400).json({ success: false, message: 'An increment cannot take effect before the employee salary effective date' }); }
     const duplicateDate = await EmployeeSalaryIncrement.findOne({ where: { employee_id: employee.id, effective_date: effectiveDate }, transaction });
     if (duplicateDate) { await transaction.rollback(); return res.status(400).json({ success: false, message: 'An employee can have only one salary increment per effective date' }); }
     const preceding = await EmployeeSalaryIncrement.findOne({ where: { employee_id: employee.id, effective_date: { [Op.lt]: effectiveDate } }, order: [['effective_date', 'DESC'], ['id', 'DESC']], transaction });
     const previousSalary = preceding ? Number(preceding.revised_salary) : Number(employee.current_salary);
     const incrementAmount = roundMoney(previousSalary * percentage / 100);
-    const increment = await EmployeeSalaryIncrement.create({ employee_id: employee.id, previous_salary: previousSalary, increment_percentage: percentage, increment_amount: incrementAmount, revised_salary: roundMoney(previousSalary + incrementAmount), salary_frequency: 'MONTHLY', effective_date: effectiveDate, reason, updated_by: req.user?.id || null }, { transaction });
+    const increment = await EmployeeSalaryIncrement.create({ employee_id: employee.id, previous_salary: previousSalary, increment_percentage: percentage, increment_amount: incrementAmount, revised_salary: roundMoney(previousSalary + incrementAmount), salary_frequency: employee.salary_frequency || 'MONTHLY', effective_date: effectiveDate, reason, updated_by: req.user?.id || null }, { transaction });
     await recalculateIncrementChain(employee, transaction);
     await transaction.commit();
     res.status(201).json({ success: true, data: increment });
@@ -224,6 +290,7 @@ exports.updateIncrement = async (req, res) => {
     if (duplicateDate) { await transaction.rollback(); return res.status(400).json({ success: false, message: 'An employee can have only one salary increment per effective date' }); }
     await increment.update({ effective_date: effectiveDate, increment_percentage: percentage, reason, updated_by: req.user?.id || null }, { transaction });
     const employee = await Employee.findByPk(req.params.id, { transaction });
+    if (employee.salary_effective_from && effectiveDate < employee.salary_effective_from) { await transaction.rollback(); return res.status(400).json({ success: false, message: 'An increment cannot take effect before the employee salary effective date' }); }
     await recalculateIncrementChain(employee, transaction);
     await transaction.commit();
     res.json({ success: true, data: increment });
@@ -311,37 +378,57 @@ exports.deleteAttendance = async (req, res) => {
   } catch (error) { replyError(res, error, 'Failed to delete attendance'); }
 };
 
+const salaryRowsForMonth = async (month, requestedWorkingDays) => {
+  const employees = await Employee.findAll({ where: { deleted_at: null, employment_status: 'ACTIVE' }, order: [['first_name', 'ASC'], ['last_name', 'ASC']] });
+  const snapshots = await EmployeeMonthlySalary.findAll({ where: { salary_month: `${month}-01` } });
+  const snapshotMap = new Map(snapshots.map((record) => [String(record.employee_id), record]));
+  return Promise.all(employees.map((employee) => getMonthCalculation(employee, month, snapshotMap.get(String(employee.id)), undefined, requestedWorkingDays)));
+};
+
+const filterSalaryRows = (rows, query) => {
+  const search = String(query.search || '').trim().toLowerCase();
+  return rows.filter((row) => (!query.department || row.department === query.department)
+    && (!query.designation || row.designation === query.designation)
+    && (!query.employee_id || String(row.employee_id) === String(query.employee_id))
+    && (!query.status || row.status === query.status)
+    && (!search || `${row.employee_no} ${row.employee_name} ${row.department} ${row.designation}`.toLowerCase().includes(search)));
+};
+
 exports.listSalaries = async (req, res) => {
   try {
     const month = String(req.query.month || new Date().toISOString().slice(0, 7));
     if (!validMonth(month)) return res.status(400).json({ success: false, message: 'Salary month must use YYYY-MM format' });
-    const employees = await Employee.findAll({ where: { deleted_at: null, employment_status: 'ACTIVE' }, order: [['first_name', 'ASC'], ['last_name', 'ASC']] });
-    const snapshots = await EmployeeMonthlySalary.findAll({ where: { salary_month: `${month}-01` } });
-    const snapshotMap = new Map(snapshots.map((record) => [String(record.employee_id), record]));
-    const rows = await Promise.all(employees.map((employee) => getMonthCalculation(employee, month, snapshotMap.get(String(employee.id)))));
-    const summary = rows.reduce((total, row) => ({
-      employee_count: total.employee_count + 1,
-      gross_earnings: roundMoney(total.gross_earnings + Number(row.gross_earnings)),
-      deductions: roundMoney(total.deductions + Number(row.deductions)),
-      net_salary: roundMoney(total.net_salary + Number(row.net_salary))
-    }), { employee_count: 0, gross_earnings: 0, deductions: 0, net_salary: 0 });
-    const search = String(req.query.search || '').trim().toLowerCase();
-    const filtered = rows.filter((row) => (!req.query.department || row.department === req.query.department)
-      && (!req.query.designation || row.designation === req.query.designation)
-      && (!req.query.employee_id || String(row.employee_id) === String(req.query.employee_id))
-      && (!req.query.status || row.status === req.query.status)
-      && (!search || `${row.employee_no} ${row.employee_name} ${row.department} ${row.designation}`.toLowerCase().includes(search)));
+    const requestedWorkingDays = req.query.working_days === undefined ? undefined : Number(req.query.working_days);
+    if (requestedWorkingDays !== undefined && (!Number.isInteger(requestedWorkingDays) || requestedWorkingDays < 1 || requestedWorkingDays > 31)) return res.status(400).json({ success: false, message: 'Working days must be a whole number from 1 to 31' });
+    const rows = await salaryRowsForMonth(month, requestedWorkingDays);
+    const filtered = filterSalaryRows(rows, req.query);
     const { page, pageSize } = paginationFor(req.query);
     const data = filtered.slice((page - 1) * pageSize, page * pageSize);
     const departments = [...new Set(rows.map((row) => row.department))].sort();
     const designations = [...new Set(rows.map((row) => row.designation))].sort();
-    res.json({ success: true, data, summary, filters: { departments, designations }, pagination: { page, page_size: pageSize, total: filtered.length, pages: Math.ceil(filtered.length / pageSize) } });
+    res.json({ success: true, data, filters: { departments, designations }, pagination: { page, page_size: pageSize, total: filtered.length, pages: Math.ceil(filtered.length / pageSize) } });
   } catch (error) { replyError(res, error, 'Failed to calculate employee salaries'); }
+};
+
+exports.exportSalaries = async (req, res) => {
+  try {
+    const month = String(req.query.month || '');
+    if (!validMonth(month)) return res.status(400).json({ success: false, message: 'Salary month must use YYYY-MM format' });
+    const requestedWorkingDays = req.query.working_days === undefined ? undefined : Number(req.query.working_days);
+    if (requestedWorkingDays !== undefined && (!Number.isInteger(requestedWorkingDays) || requestedWorkingDays < 1 || requestedWorkingDays > 31)) return res.status(400).json({ success: false, message: 'Working days must be a whole number from 1 to 31' });
+    const rows = filterSalaryRows(await salaryRowsForMonth(month, requestedWorkingDays), req.query);
+    const workbook = require('../utils/xlsxWorkbook').buildSalaryWorkbook(rows, month);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="employee-salaries-${month}.xlsx"`);
+    res.send(workbook);
+  } catch (error) { replyError(res, error, 'Failed to export employee salaries'); }
 };
 
 exports.accrueSalaries = async (req, res) => {
   const month = String(req.body.month || '');
   if (!validMonth(month)) return res.status(400).json({ success: false, message: 'Salary month must use YYYY-MM format' });
+  const requestedWorkingDays = Number(req.body.working_days);
+  if (!Number.isInteger(requestedWorkingDays) || requestedWorkingDays < 1 || requestedWorkingDays > 31) return res.status(400).json({ success: false, message: 'Working days must be a whole number from 1 to 31' });
   const transaction = await db.sequelize.transaction();
   try {
     const employees = await Employee.findAll({ where: { deleted_at: null, employment_status: 'ACTIVE' }, order: [['id', 'ASC']], transaction, lock: transaction.LOCK.UPDATE });
@@ -349,15 +436,16 @@ exports.accrueSalaries = async (req, res) => {
     let unchanged = 0;
     for (const employee of employees) {
       const existing = await EmployeeMonthlySalary.findOne({ where: { employee_id: employee.id, salary_month: `${month}-01` }, transaction, lock: transaction.LOCK.UPDATE });
-      if (existing && ['APPROVED', 'PAID'].includes(existing.status)) { unchanged += 1; continue; }
-      const calculation = await getMonthCalculation(employee, month, existing, transaction);
+      if (existing && existing.status === 'PAID') { unchanged += 1; continue; }
+      if (existing) await existing.update({ working_days: requestedWorkingDays }, { transaction });
+      const calculation = await getMonthCalculation(employee, month, existing, transaction, requestedWorkingDays);
       const { id, status, status_updated_at, paid_at, notes, employee_no, employee_name, email, department, designation, salary_frequency, monthly_salary_rate, ...values } = calculation;
-      if (existing) await existing.update({ ...values, calculated_at: new Date() }, { transaction });
-      else await EmployeeMonthlySalary.create({ ...values, status: 'IN_PROGRESS' }, { transaction });
+      if (existing) await existing.update({ ...values, status: salaryStatuses.includes(existing.status) ? existing.status : 'PENDING', calculated_at: new Date() }, { transaction });
+      else await EmployeeMonthlySalary.create({ ...values, status: 'PENDING' }, { transaction });
       calculated += 1;
     }
     await transaction.commit();
-    res.json({ success: true, message: `${calculated} salary records calculated${unchanged ? `; ${unchanged} approved or paid records were preserved` : ''}`, data: { calculated, unchanged } });
+    res.json({ success: true, message: `${calculated} salary records calculated${unchanged ? `; ${unchanged} paid records were preserved` : ''}`, data: { calculated, unchanged } });
   } catch (error) { if (!transaction.finished) await transaction.rollback(); replyError(res, error, 'Failed to save monthly salary accrual'); }
 };
 
@@ -367,7 +455,8 @@ exports.updateSalaryStatus = async (req, res) => {
     if (!record) return res.status(404).json({ success: false, message: 'Salary accrual not found. Recalculate this month first.' });
     const status = String(req.body.status || '').toUpperCase();
     if (!salaryStatuses.includes(status)) return res.status(400).json({ success: false, message: 'Invalid salary status' });
-    if (!(salaryTransitions[record.status] || []).includes(status)) return res.status(400).json({ success: false, message: `Salary cannot move from ${record.status.replaceAll('_', ' ')} to ${status.replaceAll('_', ' ')}` });
+    const currentStatus = salaryStatuses.includes(record.status) ? record.status : 'PENDING';
+    if (!(salaryTransitions[currentStatus] || []).includes(status)) return res.status(400).json({ success: false, message: `Salary cannot move from ${currentStatus.replaceAll('_', ' ')} to ${status.replaceAll('_', ' ')}` });
     await record.update({ status, status_updated_at: new Date(), paid_at: status === 'PAID' ? (record.paid_at || new Date()) : null, notes: req.body.notes !== undefined ? String(req.body.notes).trim().slice(0, 500) || null : record.notes });
     res.json({ success: true, data: record });
   } catch (error) { replyError(res, error, 'Failed to update salary status'); }

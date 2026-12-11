@@ -55,6 +55,7 @@ const menuGroups: MenuGroup[] = [
   {
     title: 'HUMAN RESOURCES',
     items: [
+      { to: '/admin/add-employee', label: 'Add Employee', icon: '＋' },
       { to: '/admin/employee-salary', label: 'Employee Salary', icon: '⊞' },
       { to: '/admin/employee-salary-details', label: 'Employee Salary Details', icon: '▤' },
     ],

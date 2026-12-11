@@ -28,6 +28,7 @@ const AdminReviewsPage = lazy(() => import('../pages/admin/Reviews'));
 const AdminProductReviewsPage = lazy(() => import('../pages/admin/Reviews/ProductReviews'));
 const EmployeeSalaryPage = lazy(() => import('../pages/admin/EmployeeSalary'));
 const EmployeeSalaryDetailsPage = lazy(() => import('../pages/admin/EmployeeSalaryDetails'));
+const AddEmployeePage = lazy(() => import('../pages/admin/AddEmployee'));
 
 const AppRoutes = () => (
   <Suspense fallback={<div style={{ padding: '24px', color: '#666' }}>Loading?</div>}>
@@ -64,6 +65,7 @@ const AppRoutes = () => (
         <Route path="reviews" element={<AdminReviewsPage />} />
         <Route path="reviews/:type/:id" element={<AdminProductReviewsPage />} />
         <Route path="employee-salary" element={<EmployeeSalaryPage />} />
+        <Route path="add-employee" element={<AddEmployeePage />} />
         <Route path="employee-salary-details" element={<EmployeeSalaryDetailsPage />} />
       </Route>
       <Route path="/admin/*" element={<Navigate to="/admin/dashboard" replace />} />

@@ -4,15 +4,24 @@ import type { AxiosError } from "axios";
 import {
   createSofa,
   getSofaColors,
+  getSofaSizes,
+  getSofaVariants,
   getSofas,
   resolveSofaImageUrl,
   updateSofa,
   updateSofaStatus,
+  archiveSofa,
 } from "../../../api/sofaApi";
 import type { SofaPayload } from "../../../api/sofaApi";
+import { useToast } from "../../../components/common/Toast";
+import Dropdown from "../../../components/common/Dropdown";
+import ActionIcons from "../../../components/common/ActionIcons";
+import "../MattressManagement/MattressManagement.css";
 import "./SofaManagement.css";
 
 type SofaColor = { id: number; name: string; hex_code: string };
+type SofaVariantOption = { id: number; name: string };
+type SofaSizeOption = { id: number; name: string; dimensions?: string | null };
 type VariantImage = { id?: number; url: string };
 type SofaVariant = {
   color_id: number;
@@ -26,6 +35,10 @@ type Sofa = {
   model_code: string;
   name: string;
   sofa_type: string;
+  variant_id: number;
+  size_id: number;
+  VariantId?: SofaVariantOption | null;
+  SizeId?: SofaSizeOption | null;
   description?: string;
   starting_price: string | number;
   status: string;
@@ -50,6 +63,8 @@ type SofaForm = SofaPayload;
 const emptyForm: SofaForm = {
   name: "",
   sofa_type: "2_SEATER",
+  variant_id: 0,
+  size_id: 0,
   starting_price: 0,
   status: "DRAFT",
   stock_status: "IN_STOCK",
@@ -73,14 +88,18 @@ const rupees = (value: string | number) =>
   `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 
 const SofaManagement = () => {
+  const toast = useToast();
   const [sofas, setSofas] = useState<Sofa[]>([]);
   const [colors, setColors] = useState<SofaColor[]>([]);
+  const [variants, setVariants] = useState<SofaVariantOption[]>([]);
+  const [sizes, setSizes] = useState<SofaSizeOption[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Sofa | null>(null);
   const [form, setForm] = useState<SofaForm>(emptyForm);
@@ -93,6 +112,8 @@ const SofaManagement = () => {
   const [filePreviews, setFilePreviews] = useState<Map<File, string>>(
     new Map(),
   );
+  const [viewing, setViewing] = useState<Sofa | null>(null);
+  const [deleting, setDeleting] = useState<Sofa | null>(null);
 
   useEffect(
     () => () => {
@@ -120,10 +141,19 @@ const SofaManagement = () => {
         apiError.response?.data?.message ||
           "Unable to load sofa models. Check the server connection.",
       );
+      toast.error(apiError.response?.data?.message || "Unable to load sofa models. Check the server connection.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
+  useEffect(() => {
+    getSofaSizes()
+      .then((response) => setSizes(response.data.data || []))
+      .catch(() => {
+        setSizes([]);
+        toast.error("Unable to load sofa sizes from Size Master.");
+      });
+  }, [toast]);
   useEffect(() => {
     loadSofas();
   }, [loadSofas]);
@@ -131,20 +161,38 @@ const SofaManagement = () => {
     getSofaColors()
       .then((response) => setColors(response.data.data || []))
       .catch(() => setColors([]));
-  }, []);
+  }, [toast]);
+  useEffect(() => {
+    getSofaVariants()
+      .then((response) => setVariants(response.data.data || []))
+      .catch(() => {
+        setVariants([]);
+        toast.error("Unable to load sofa variants from Variant Master.");
+      });
+  }, [toast]);
+
+  const selectedVariantId = (sofa: Sofa) =>
+    Number(sofa.variant_id || sofa.VariantId?.id || (variants.length === 1 ? variants[0].id : 0));
+  const selectedVariantName = (sofa: Sofa) =>
+    sofa.VariantId?.name || variants.find((item) => item.id === selectedVariantId(sofa))?.name || "—";
+  const selectedSizeId = (sofa: Sofa) =>
+    Number(sofa.size_id || sofa.SizeId?.id || (sizes.length === 1 ? sizes[0].id : 0));
+  const selectedSizeName = (sofa: Sofa) =>
+    sofa.SizeId?.name || sizes.find((item) => item.id === selectedSizeId(sofa))?.name || "—";
 
   const visibleSofas = useMemo(
     () =>
       sofas.filter((sofa) => {
         const matchesStatus =
           statusFilter === "ALL" || sofa.status === statusFilter;
+        const matchesCategory = categoryFilter === "ALL" || sofa.sofa_type === categoryFilter;
         const matchesSearch =
           `${sofa.name} ${sofa.model_code} ${sofa.description || ""}`
             .toLowerCase()
             .includes(search.toLowerCase());
-        return matchesStatus && matchesSearch;
+        return matchesStatus && matchesCategory && matchesSearch;
       }),
-    [sofas, search, statusFilter],
+    [sofas, search, statusFilter, categoryFilter],
   );
 
   const openCreate = () => {
@@ -155,6 +203,7 @@ const SofaManagement = () => {
     setImageUrl("");
     setImagePreview("");
     setError("");
+    setValidationErrors({});
     setModalOpen(true);
   };
   const openEdit = (sofa: Sofa) => {
@@ -176,6 +225,8 @@ const SofaManagement = () => {
     setForm({
       name: sofa.name,
       sofa_type: sofa.sofa_type,
+      variant_id: selectedVariantId(sofa),
+      size_id: selectedSizeId(sofa),
       starting_price: Number(sofa.starting_price),
       status: sofa.status,
       stock_status: sofa.stock_status || "IN_STOCK",
@@ -196,6 +247,7 @@ const SofaManagement = () => {
     );
     setImagePreview(resolveSofaImageUrl(sofa.image_url));
     setError("");
+    setValidationErrors({});
     setModalOpen(true);
   };
   const closeModal = () => {
@@ -224,6 +276,10 @@ const SofaManagement = () => {
         ]
       : form.color_variants.filter((variant) => variant.color_id !== colorId);
     setForm({ ...form, color_ids: colorIds, color_variants });
+    if (checked) {
+      setValidationErrors((current) => ({ ...current, color_ids: "" }));
+      if (validationErrors.color_ids) setError("");
+    }
   };
   const updateVariant = (colorId: number, changes: Partial<FormVariant>) =>
     setForm({
@@ -237,20 +293,36 @@ const SofaManagement = () => {
   };
   const saveSofa = async (event: FormEvent) => {
     event.preventDefault();
+    const nextErrors: Record<string, string> = {};
+    if (!form.name.trim()) nextErrors.name = "Enter a sofa name.";
+    if (!form.variant_id) nextErrors.variant_id = "Select a variant.";
+    if (!form.size_id) nextErrors.size_id = "Select a size.";
+    if (form.starting_price === "" || !Number.isFinite(Number(form.starting_price)) || Number(form.starting_price) < 0) nextErrors.starting_price = "Enter a valid starting price of 0 or more.";
+    if (!form.color_ids.length) nextErrors.color_ids = "Select at least one color.";
+    form.color_variants.forEach((variant) => {
+      if (variant.price === "" || !Number.isFinite(Number(variant.price)) || Number(variant.price) < 0) nextErrors[`price-${variant.color_id}`] = `Enter a valid price for ${colors.find((color) => color.id === variant.color_id)?.name || "this color"}.`;
+    });
+    setValidationErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      const message = Object.values(nextErrors)[0];
+      setError(message);
+      toast.error(message);
+      return;
+    }
     setSaving(true);
     setError("");
-    setNotice("");
     try {
       if (editing) await updateSofa(editing.id, form, imageFiles, imageUrl, removeImageIds);
       else await createSofa(form, imageFiles, imageUrl);
       setModalOpen(false);
-      setNotice(editing ? "Sofa model updated." : "Sofa model created.");
+      toast.success(editing ? "Sofa model updated." : "Sofa model created.");
       await loadSofas();
     } catch (err) {
       const apiError = err as AxiosError<{ message?: string }>;
       setError(
         apiError.response?.data?.message || "Unable to save sofa model.",
       );
+      toast.error(apiError.response?.data?.message || "Unable to save sofa model.");
     } finally {
       setSaving(false);
     }
@@ -258,11 +330,10 @@ const SofaManagement = () => {
   const toggleStatus = async (sofa: Sofa) => {
     const status = sofa.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     setError("");
-    setNotice("");
     setSaving(true);
     try {
       await updateSofaStatus(sofa.id, status);
-      setNotice(
+      toast.info(
         status === "ACTIVE"
           ? `${sofa.name} activated.`
           : `${sofa.name} deactivated.`,
@@ -273,9 +344,23 @@ const SofaManagement = () => {
       setError(
         apiError.response?.data?.message || "Unable to update sofa status.",
       );
+      toast.error(apiError.response?.data?.message || "Unable to update sofa status.");
     } finally {
       setSaving(false);
     }
+  };
+  const deleteSofa = async () => {
+    if (!deleting) return;
+    setSaving(true);
+    try {
+      await archiveSofa(deleting.id);
+      toast.warning("Sofa model deleted successfully.");
+      setDeleting(null);
+      await loadSofas();
+    } catch (err) {
+      const apiError = err as AxiosError<{ message?: string }>;
+      toast.error(apiError.response?.data?.message || "Unable to delete sofa model.");
+    } finally { setSaving(false); }
   };
   const getActiveVariant = (sofa: Sofa) => {
     const variants = sofa.color_variants || [];
@@ -297,20 +382,6 @@ const SofaManagement = () => {
           <b aria-hidden="true">＋</b>
         </button>
       </header>
-      {(error || notice) && !modalOpen && (
-        <div className={`sofa-alert ${error ? "is-error" : ""}`} role="status">
-          {error || notice}
-          <button
-            onClick={() => {
-              setError("");
-              setNotice("");
-            }}
-            aria-label="Dismiss"
-          >
-            ×
-          </button>
-        </div>
-      )}
       <div className="sofa-controls">
         <label className="sofa-search">
           <span aria-hidden="true">⌕</span>
@@ -321,6 +392,7 @@ const SofaManagement = () => {
             aria-label="Search sofa models"
           />
         </label>
+        <div className="sofa-filters">
         <label className="sofa-status-filter">
           <span>Status</span>
           <select
@@ -334,11 +406,15 @@ const SofaManagement = () => {
             <option value="DRAFT">Draft</option>
           </select>
         </label>
+        <label className="sofa-status-filter"><span>Category</span><Dropdown value={categoryFilter} onChange={setCategoryFilter} options={[{value:"ALL",label:"All categories"},{value:"2_SEATER",label:"2 Seater"},{value:"3_SEATER",label:"3 Seater"},{value:"5_SEATER",label:"5 Seater"},{value:"L_SHAPE",label:"L-Shape"},{value:"CHAISE",label:"Chaise"}]} ariaLabel="Filter sofas by category" /></label>
+        </div>
       </div>
       {loading ? (
         <p className="sofa-empty">Loading sofa models…</p>
+      ) : error && !modalOpen ? (
+        <div className="sofa-empty" role="alert">{error}<button className="sofa-edit-button" onClick={() => { setError(""); void loadSofas(); }}>Retry</button></div>
       ) : visibleSofas.length ? (
-        <section className="sofa-grid" aria-label="Sofa models">
+        <section className="mm-grid sofa-grid" aria-label="Sofa models">
           {visibleSofas.map((sofa) => {
             const variant = getActiveVariant(sofa);
             const selectedColorId = activeColors[sofa.id] ?? variant?.color_id;
@@ -355,8 +431,8 @@ const SofaManagement = () => {
               (color) => color.id === selectedColorId,
             );
             return (
-              <article className="sofa-card" key={sofa.id}>
-                <div className="sofa-card-image">
+              <article className="mm-card sofa-card" key={sofa.id}>
+                <div className="mm-card-image sofa-card-image" role="button" tabIndex={0} onClick={() => setViewing(sofa)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setViewing(sofa); }} aria-label={`View ${sofa.name}`}>
                   {currentPhoto ? (
                     <img
                       src={resolveSofaImageUrl(currentPhoto)}
@@ -373,7 +449,7 @@ const SofaManagement = () => {
                       <span>KRISHNA</span>
                     </div>
                   )}
-                  {photos.length > 1 && (
+                    {photos.length > 1 && (
                     <div
                       className="sofa-card-thumbnails"
                       aria-label={`${currentColor?.name || "Color"} images`}
@@ -387,12 +463,13 @@ const SofaManagement = () => {
                               ? "is-active"
                               : ""
                           }
-                          onClick={() =>
+                          onClick={(event) => {
+                            event.stopPropagation();
                             setActiveImages({
                               ...activeImages,
                               [sofa.id]: index,
-                            })
-                          }
+                            });
+                          }}
                           aria-label={`Show image ${index + 1}`}
                         >
                           <img src={resolveSofaImageUrl(photo.url)} alt="" />
@@ -401,10 +478,10 @@ const SofaManagement = () => {
                     </div>
                   )}
                 </div>
-                <div className="sofa-card-content">
-                  <div className="sofa-card-pills">
+                <div className="mm-card-content sofa-card-content">
+                  <div className="mm-pill-row">
                     <span
-                      className={`sofa-status-pill sofa-status-${sofa.status.toLowerCase()}`}
+                      className={`mm-pill ${sofa.status === "ACTIVE" ? "active" : "inactive"}`}
                     >
                       {sofa.status === "ACTIVE"
                         ? "Active"
@@ -413,7 +490,7 @@ const SofaManagement = () => {
                           : "Draft"}
                     </span>
                     <span
-                      className={`sofa-stock-pill sofa-stock-${(selectedVariant?.stock_status || sofa.stock_status || "IN_STOCK").toLowerCase().replaceAll("_", "-")}`}
+                      className={`mm-pill ${(selectedVariant?.stock_status || sofa.stock_status || "IN_STOCK").toLowerCase()}`}
                     >
                       {stockNames[
                         selectedVariant?.stock_status || sofa.stock_status
@@ -421,59 +498,19 @@ const SofaManagement = () => {
                     </span>
                   </div>
                   <h2>{sofa.name}</h2>
-                  <p className="sofa-card-description">
-                    {typeNames[sofa.sofa_type] || sofa.sofa_type} ·{" "}
-                    {sofa.configuration_count} configurations
+                  <p className="mm-card-price sofa-card-price">
+                    {rupees(selectedVariant?.price ?? sofa.starting_price)}
                   </p>
-                  {sofa.Colors?.length ? (
-                    <div
-                      className="sofa-card-colors"
-                      aria-label={`Available colors: ${sofa.Colors.map((color) => color.name).join(", ")}`}
-                    >
-                      {sofa.Colors.map((color) => (
-                        <button
-                          type="button"
-                          key={color.id}
-                          title={color.name}
-                          aria-label={`Show ${color.name} variant`}
-                          aria-pressed={selectedColorId === color.id}
-                          className={
-                            selectedColorId === color.id ? "is-active" : ""
-                          }
-                          style={{ backgroundColor: color.hex_code }}
-                          onClick={() => {
-                            setActiveColors({
-                              ...activeColors,
-                              [sofa.id]: color.id,
-                            });
-                            setActiveImages({ ...activeImages, [sofa.id]: 0 });
-                          }}
-                        />
-                      ))}
-                      <small>
-                        {currentColor?.name ||
-                          sofa.Colors.map((color) => color.name).join(", ")}
-                      </small>
-                    </div>
-                  ) : null}
-                  <p className="sofa-card-price">
-                    From {rupees(selectedVariant?.price ?? sofa.starting_price)}
-                  </p>
-                  <div className="sofa-card-actions">
-                    <button
-                      className="sofa-edit-button"
-                      onClick={() => openEdit(sofa)}
-                    >
-                      <span aria-hidden="true">✎</span> Edit
-                    </button>
-                    <button
-                      className="sofa-toggle-button"
-                      disabled={saving}
-                      onClick={() => toggleStatus(sofa)}
-                    >
-                      {sofa.status === "ACTIVE" ? "Deactivate" : "Activate"}
-                    </button>
-                  </div>
+                  <dl className="mm-card-details sofa-mm-details">
+                    <div><dt>Model ID</dt><dd>{sofa.model_code}</dd></div>
+                    <div><dt>Category</dt><dd>{typeNames[sofa.sofa_type] || sofa.sofa_type}</dd></div>
+                    <div><dt>Variant</dt><dd>{selectedVariantName(sofa)}</dd></div>
+                    <div><dt>Size</dt><dd>{selectedSizeName(sofa)}</dd></div>
+                    {sofa.Colors?.length ? <div><dt>Color</dt><dd className="sofa-color-cell">{currentColor && <i className="mm-dot" style={{ background: currentColor.hex_code }} />}<Dropdown value={String(selectedColorId || "")} onChange={(value) => { setActiveColors({ ...activeColors, [sofa.id]: Number(value) }); setActiveImages({ ...activeImages, [sofa.id]: 0 }); }} options={sofa.Colors.map((color) => ({ value: String(color.id), label: color.name }))} ariaLabel={`Select ${sofa.name} color`} /></dd></div> : null}
+                  </dl>
+                  <ActionIcons label={sofa.name} className="mm-actions sofa-actions" buttonClassName="mm-icon-button" onView={() => setViewing(sofa)} onEdit={() => openEdit(sofa)} onDelete={() => setDeleting(sofa)}>
+                    <button type="button" role="switch" aria-checked={sofa.status === "ACTIVE"} className={`toggle-switch ${sofa.status === "ACTIVE" ? "on" : "off"}`} disabled={saving} onClick={() => void toggleStatus(sofa)} aria-label={`${sofa.status === "ACTIVE" ? "Deactivate" : "Activate"} ${sofa.name}`} title={sofa.status === "ACTIVE" ? "Active (click to deactivate)" : "Inactive (click to activate)"}><span className="toggle-knob" /></button>
+                  </ActionIcons>
                 </div>
               </article>
             );
@@ -486,6 +523,38 @@ const SofaManagement = () => {
             : "No sofa models yet. Add your first sofa model."}
         </div>
       )}
+      <footer className="sofa-footer">Showing {visibleSofas.length} of {sofas.length} sofas</footer>
+      {viewing && (() => {
+        const variant = getActiveVariant(viewing);
+        const colorId = activeColors[viewing.id] ?? variant?.color_id;
+        const selected = viewing.color_variants?.find((item) => item.color_id === colorId) || variant;
+        const photos = selected?.images.length ? selected.images : viewing.default_images || [];
+        const current = photos[activeImages[viewing.id] || 0]?.url || viewing.image_url;
+        const color = viewing.Colors?.find((item) => item.id === colorId);
+        return (
+          <div className="mm-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewing(null); }}>
+            <section className="mm-dialog" role="dialog" aria-modal="true" aria-labelledby="sofa-view-title">
+              <button className="mm-close" onClick={() => setViewing(null)} aria-label="Close">×</button>
+              <p className="mm-eyebrow">PRODUCT DETAILS</p>
+              <h2 id="sofa-view-title">{viewing.name}</h2>
+              {current && <img className="mm-view-image" src={resolveSofaImageUrl(current)} alt={viewing.name} />}
+              {photos.length > 1 && <div className="sofa-view-thumbnails">{photos.map((photo, index) => <button type="button" className={(activeImages[viewing.id] || 0) === index ? "is-active" : ""} key={photo.id || `${photo.url}-${index}`} onClick={() => setActiveImages({ ...activeImages, [viewing.id]: index })} aria-label={`Show image ${index + 1}`}><img src={resolveSofaImageUrl(photo.url)} alt={`Sofa image ${index + 1}`} /></button>)}</div>}
+              <div className="mm-view-details">
+                <div><b>Model ID</b><span>{viewing.model_code}</span></div>
+                <div><b>Category</b><span>{typeNames[viewing.sofa_type] || viewing.sofa_type}</span></div>
+                <div><b>Variant</b><span>{selectedVariantName(viewing)}</span></div>
+                <div><b>Size</b><span>{selectedSizeName(viewing)}</span></div>
+                <div><b>Color</b><span>{color ? <><i className="mm-dot" style={{ background: color.hex_code }} />{color.name}</> : "—"}</span></div>
+                <div><b>Price</b><span>{rupees(selected?.price ?? viewing.starting_price)}</span></div>
+                <div><b>Stock</b><span>{stockNames[selected?.stock_status || viewing.stock_status] || "In stock"}</span></div>
+                <div><b>Status</b><span>{viewing.status === "ACTIVE" ? "Active" : viewing.status === "INACTIVE" ? "Inactive" : "Draft"}</span></div>
+              </div>
+              <div className="mm-view-desc-box"><b>Description</b><p>{viewing.description || "—"}</p></div>
+            </section>
+          </div>
+        );
+      })()}
+      {deleting && <div className="sofa-modal-backdrop"><section className="sofa-modal sofa-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="sofa-delete-title"><h2 id="sofa-delete-title">Delete sofa model?</h2><p>Delete {deleting.name}? This action cannot be undone.</p><div className="sofa-form-actions"><button className="sofa-cancel-button" onClick={() => setDeleting(null)} disabled={saving}>Cancel</button><button className="sofa-save-button" onClick={() => void deleteSofa()} disabled={saving}>{saving ? "Deleting…" : "Delete sofa"}</button></div></section></div>}
 
       {modalOpen && (
         <div
@@ -519,7 +588,7 @@ const SofaManagement = () => {
                 {error}
               </div>
             )}
-            <form onSubmit={saveSofa} className="sofa-form">
+            <form onSubmit={saveSofa} className="sofa-form" noValidate>
               <div className="sofa-form-grid">
                 <label>
                   Model name
@@ -527,12 +596,14 @@ const SofaManagement = () => {
                     required
                     maxLength={120}
                     value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    onChange={(e) => { setForm({ ...form, name: e.target.value }); setValidationErrors((current) => ({ ...current, name: "" })); if (validationErrors.name) setError(""); }}
                     placeholder="e.g. The Soma"
+                    aria-invalid={Boolean(validationErrors.name)}
                   />
+                  {validationErrors.name && <small className="sofa-field-error">{validationErrors.name}</small>}
                 </label>
                 <label>
-                  Type
+                  Category
                   <select
                     value={form.sofa_type}
                     onChange={(e) =>
@@ -572,10 +643,16 @@ const SofaManagement = () => {
                               : variant.price,
                         })),
                       });
+                      setValidationErrors((current) => ({ ...current, starting_price: "" }));
+                      if (validationErrors.starting_price) setError("");
                     }}
                     placeholder="₹ 0"
+                    aria-invalid={Boolean(validationErrors.starting_price)}
                   />
+                  {validationErrors.starting_price && <small className="sofa-field-error">{validationErrors.starting_price}</small>}
                 </label>
+                <div className="sofa-field"><span>Variant</span><Dropdown value={String(form.variant_id || "")} onChange={(value) => { setForm({ ...form, variant_id: Number(value) }); setValidationErrors((current) => ({ ...current, variant_id: "" })); if (validationErrors.variant_id) setError(""); }} options={[{ value: "", label: variants.length ? "Select variant" : "No active sofa variants" }, ...variants.map((variant) => ({ value: String(variant.id), label: variant.name }))]} ariaLabel="Variant" />{validationErrors.variant_id && <small className="sofa-field-error">{validationErrors.variant_id}</small>}</div>
+                <div className="sofa-field"><span>Size</span><Dropdown value={String(form.size_id || "")} onChange={(value) => { setForm({ ...form, size_id: Number(value) }); setValidationErrors((current) => ({ ...current, size_id: "" })); if (validationErrors.size_id) setError(""); }} options={[{ value: "", label: sizes.length ? "Select size" : "No active sofa sizes" }, ...sizes.map((size) => ({ value: String(size.id), label: size.dimensions ? `${size.name} · ${size.dimensions}` : size.name }))]} ariaLabel="Size" />{validationErrors.size_id && <small className="sofa-field-error">{validationErrors.size_id}</small>}</div>
                 <label>
                   Status
                   <select
@@ -625,6 +702,7 @@ const SofaManagement = () => {
                       then reopen this form.
                     </p>
                   )}
+                  {validationErrors.color_ids && <p className="sofa-field-error" role="alert">{validationErrors.color_ids}</p>}
                 </fieldset>
                 {form.color_variants.map((variant) => {
                   const color = colors.find(
@@ -668,12 +746,13 @@ const SofaManagement = () => {
                             }}
                             onWheel={(event) => { event.preventDefault(); event.currentTarget.blur(); }}
                             value={variant.price}
-                            onChange={(event) =>
-                              updateVariant(variant.color_id, {
-                                price: event.target.value === "" ? "" : Number(event.target.value),
-                              })
-                            }
+                            onChange={(event) => {
+                              updateVariant(variant.color_id, { price: event.target.value === "" ? "" : Number(event.target.value) });
+                              setValidationErrors((current) => ({ ...current, [`price-${variant.color_id}`]: "" }));
+                              if (validationErrors[`price-${variant.color_id}`]) setError("");
+                            }}
                           />
+                          {validationErrors[`price-${variant.color_id}`] && <small className="sofa-field-error">{validationErrors[`price-${variant.color_id}`]}</small>}
                         </label>
                         <label>
                           Stock status
@@ -691,7 +770,7 @@ const SofaManagement = () => {
                           </select>
                         </label>
                         <label>
-                          Variant status
+                          Color Status
                           <select
                             value={variant.status}
                             onChange={(event) =>
@@ -727,6 +806,7 @@ const SofaManagement = () => {
                             );
                             if (tooLarge) {
                               setError(`${tooLarge.name} is larger than 5 MB.`);
+                              toast.error(`${tooLarge.name} is larger than 5 MB.`);
                               event.target.value = "";
                               return;
                             }
@@ -738,6 +818,7 @@ const SofaManagement = () => {
                               setError(
                                 "Upload no more than 20 new images per sofa.",
                               );
+                              toast.error("Upload no more than 20 new images per sofa.");
                               event.target.value = "";
                               return;
                             }
@@ -823,6 +904,7 @@ const SofaManagement = () => {
                           );
                           if (tooLarge) {
                             setError(`${tooLarge.name} is larger than 5 MB.`);
+                            toast.error(`${tooLarge.name} is larger than 5 MB.`);
                             event.target.value = "";
                             return;
                           }
@@ -834,6 +916,7 @@ const SofaManagement = () => {
                             setError(
                               "Upload no more than 20 new images per sofa.",
                             );
+                            toast.error("Upload no more than 20 new images per sofa.");
                             event.target.value = "";
                             return;
                           }

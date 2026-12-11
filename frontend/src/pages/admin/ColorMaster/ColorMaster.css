@@ -722,10 +722,6 @@
 }
 
 @media (max-width: 560px) {
-  body:has(.color-master) #root > div > aside.admin-sidebar {
-    width: 64px;
-  }
-
   body:has(.color-master) #root > div > div {
     margin-left: 0px !important;
     min-width: 0;
@@ -733,46 +729,6 @@
 
   body:has(.color-master) #root > div > div > main {
     padding: 12px !important;
-  }
-
-  body:has(.color-master) .sidebar-brand {
-    justify-content: center;
-    padding: 0;
-  }
-
-  body:has(.color-master) .brand-text,
-  body:has(.color-master) .sidebar-group-title,
-  body:has(.color-master) .sidebar-label,
-  body:has(.color-master) .sidebar-bottom .user-details,
-  body:has(.color-master) .sidebar-bottom .user-menu-button {
-    display: none;
-  }
-
-  body:has(.color-master) .sidebar-navigation {
-    padding: 12px 5px;
-  }
-
-  body:has(.color-master) .sidebar-group {
-    margin-bottom: 12px;
-  }
-
-  body:has(.color-master) .sidebar-link {
-    justify-content: center;
-    gap: 0;
-    padding: 0;
-  }
-
-  body:has(.color-master) .sidebar-icon {
-    width: 100%;
-  }
-
-  body:has(.color-master) .sidebar-bottom {
-    padding: 10px 5px;
-  }
-
-  body:has(.color-master) .sidebar-user {
-    justify-content: center;
-    padding: 4px 0;
   }
 
   body:has(.color-master) .admin-header {
