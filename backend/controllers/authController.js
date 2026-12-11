@@ -2,13 +2,18 @@
 
 const { randomBytes } = require('node:crypto');
 const db = require('../models');
-const { hashPassword, verifyPassword, isStrongPassword, isScryptHash, verifyLegacyPlaintext } = require('../security/password');
-const { isTestModeEnabled } = require('../security/authConfig');
-const { createSession, clearSessionCookie } = require('../services/sessionService');
+const { hashPassword, verifyPassword, isScryptHash, verifyLegacyPlaintext } = require('../security/password');
+const { isTestModeEnabled, isAdminTestModeEnabled } = require('../security/authConfig');
+const { createSession, clearSessionCookie, ADMIN_TEST_SESSION_TTL_MS } = require('../services/sessionService');
 const { getEffectivePermissionNames, restrictTestModePermissions } = require('../services/permissionService');
 const customerActivity = require('../services/customerActivityService');
+const otpService = require('../services/otp/otp.service');
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// ORIGINAL IMPLEMENTATION (Git HEAD) imports, retained as source:
+// const { isTestModeEnabled } = require('../security/authConfig');
+// const { createSession, clearSessionCookie } = require('../services/sessionService');
+// NEW IMPLEMENTATION: active imports above add admin-test configuration and TTL.
+
 const DUMMY_PASSWORD = 'DummyPasswordForTiming0';
 let dummyPasswordHash;
 
@@ -28,12 +33,12 @@ async function getAssignedRoles(userId) {
   return assignments.map(assignment => assignment.RoleId).filter(Boolean);
 }
 
-async function getUserAccess(userId, testMode = false) {
+async function getUserAccess(userId, testMode = false, customerMode = false) {
   const roles = await getAssignedRoles(userId);
   const assignedPermissions = await getEffectivePermissionNames(userId);
   return {
     roles: roles.map(role => role.display_name || role.name),
-    permissions: testMode ? restrictTestModePermissions(assignedPermissions) : assignedPermissions
+    permissions: customerMode ? [] : testMode ? restrictTestModePermissions(assignedPermissions) : assignedPermissions
   };
 }
 
@@ -54,29 +59,9 @@ async function getCustomerRole(transaction) {
   return role;
 }
 
-function validateRegistration(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new AuthError(400, 'Registration details are required');
-  const allowed = new Set(['fullName', 'name', 'email', 'password', 'phone']);
-  if (Object.keys(body).some(key => !allowed.has(key))) throw new AuthError(400, 'Registration contains unsupported fields');
-  const rawName = body.fullName ?? body.name;
-  const name = typeof rawName === 'string' ? rawName.trim() : '';
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-  const password = typeof body.password === 'string' ? body.password : '';
-  const phone = body.phone == null ? null : (typeof body.phone === 'string' ? body.phone.trim() : 'invalid');
-  if (name.length < 2 || name.length > 150) throw new AuthError(400, 'Full name must be between 2 and 150 characters');
-  if (email.length > 254 || !EMAIL_PATTERN.test(email)) throw new AuthError(400, 'Enter a valid email address');
-  if (!isStrongPassword(password)) throw new AuthError(400, 'Password must be 10–128 characters and contain a letter and a number');
-  if (phone === 'invalid' || (phone && phone.length > 20)) throw new AuthError(400, 'Phone number must be at most 20 characters');
-  return { name, email, password, phone: phone || null };
-}
-
-function makeUsername(email) {
-  const localPart = email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 68) || 'account';
-  return `cust_${localPart}_${randomBytes(4).toString('hex')}`.slice(0, 100);
-}
-
 function handleAuthError(res, error, fallback) {
   if (error instanceof AuthError) return res.status(error.statusCode).json({ success: false, message: error.message });
+  if (error instanceof otpService.OtpError) return res.status(error.statusCode).json({ success: false, message: error.message });
   if (error?.name === 'SequelizeUniqueConstraintError' || error?.name === 'SequelizeForeignKeyConstraintError') {
     return res.status(409).json({ success: false, message: 'An account with these details already exists' });
   }
@@ -84,27 +69,46 @@ function handleAuthError(res, error, fallback) {
   return res.status(500).json({ success: false, message: fallback });
 }
 
-exports.getConfig = (req, res) => res.json({
-  success: true,
-  testModeEnabled: isTestModeEnabled(),
-  testLoginAvailable: isTestModeEnabled() && Boolean(process.env.AUTH_TEST_USER_EMAIL)
-});
+function normalizeMobile(body) {
+  const countryCode = typeof body?.countryCode === 'string' ? body.countryCode.replace(/\D/g, '') : '91';
+  const number = typeof body?.phone === 'string' ? body.phone.replace(/\D/g, '') : '';
+  if (!/^\d{1,3}$/.test(countryCode) || !/^\d{6,14}$/.test(number)) throw new AuthError(400, 'Enter a valid mobile number');
+  const digits = `${countryCode}${number}`;
+  if (digits.length < 8 || digits.length > 15) throw new AuthError(400, 'Enter a valid mobile number');
+  return `+${digits}`;
+}
 
-exports.register = async (req, res) => {
+const otpResponse = (result, message = 'If the number can receive a code, an OTP has been sent.') => ({ success: true, message, ...result });
+const accountLookup = phone => db.User.findOne({ where: { phone, deleted_at: null, is_active: true } });
+
+exports.requestRegisterOtp = async (req, res) => {
   try {
-    const { name, email, password, phone } = validateRegistration(req.body);
-    const passwordHash = await hashPassword(password);
+    const phone = normalizeMobile(req.body);
+    const name = typeof req.body?.fullName === 'string' ? req.body.fullName.trim() : '';
+    if (name.length < 2 || name.length > 150) throw new AuthError(400, 'Full name must be between 2 and 150 characters');
+    const existing = await accountLookup(phone);
+    if (existing) throw new AuthError(409, 'This mobile number already has an account. Please log in instead.');
+    return res.json(otpResponse(await otpService.issue({ destination: phone, purpose: 'VERIFY_PHONE' }), 'Verification code sent.'));
+  } catch (error) { return handleAuthError(res, error, 'Unable to send a verification code'); }
+};
+
+exports.verifyRegisterOtp = async (req, res) => {
+  try {
+    const phone = normalizeMobile(req.body);
+    const name = typeof req.body?.fullName === 'string' ? req.body.fullName.trim() : '';
+    const code = typeof req.body?.otp === 'string' ? req.body.otp : '';
+    if (name.length < 2 || name.length > 150) throw new AuthError(400, 'Full name must be between 2 and 150 characters');
+    if (!new RegExp(`^\\d{${Number(process.env.OTP_LENGTH || 6)}}$`).test(code)) throw new AuthError(400, 'Enter the verification code');
+    await otpService.consume({ destination: phone, purpose: 'VERIFY_PHONE', code });
     const nameParts = name.split(/\s+/);
     const firstName = nameParts.shift();
     const lastName = nameParts.join(' ') || null;
+    const passwordHash = await hashPassword(randomBytes(32).toString('base64url'));
     const user = await db.sequelize.transaction(async transaction => {
-      const existing = await db.User.findOne({ where: { email }, transaction, lock: transaction.LOCK.UPDATE });
-      if (existing) throw new AuthError(409, 'An account with this email already exists');
+      if (await db.User.findOne({ where: { phone }, transaction, lock: transaction.LOCK.UPDATE })) throw new AuthError(409, 'An account with this mobile number already exists. Please log in.');
       const role = await getCustomerRole(transaction);
-      const created = await db.User.create({
-        username: makeUsername(email), email, phone, password_hash: passwordHash,
-        first_name: firstName, last_name: lastName, is_active: true
-      }, { transaction });
+      const created = await db.User.create({ username: null, email: null, phone, password_hash: passwordHash,
+        first_name: firstName, last_name: lastName, is_active: true }, { transaction });
       await created.setRoles([role], { transaction, through: { assigned_at: new Date(), assigned_by: null } });
       const customer = await db.Customer.findOne({ where: { email }, transaction, lock: transaction.LOCK.UPDATE });
       if (customer) await customer.update({ full_name: name, phone, is_active: true, deleted_at: null }, { transaction });
@@ -113,11 +117,111 @@ exports.register = async (req, res) => {
     });
     const registeredCustomer = await db.Customer.findOne({ where: { email } });
     if (registeredCustomer) await customerActivity.recordRegistration(registeredCustomer).catch(error => console.error('Customer registration activity logging failed:', error));
-    return res.status(201).json({ success: true, message: 'Registration successful', user: publicUser(user) });
-  } catch (error) {
-    return handleAuthError(res, error, 'Unable to complete registration');
-  }
+  //   return res.status(201).json({ success: true, message: 'Registration successful', user: publicUser(user) });
+  // } catch (error) {
+  //   return handleAuthError(res, error, 'Unable to complete registration');
+  // } commanded due to the Live Deployment issue 
+    await createSession(user, req, res, { authMode: 'customer' });
+    const access = await getUserAccess(user.id, false, true);
+    return res.status(201).json({ success: true, message: 'Registration successful', user: publicUser(user), ...access, testModeSession: false });
+  } catch (error) { return handleAuthError(res, error, 'Unable to complete registration'); }
 };
+
+exports.requestLoginOtp = async (req, res) => {
+  try {
+    const phone = normalizeMobile(req.body);
+    const user = await accountLookup(phone);
+    const roles = user ? await getAssignedRoles(user.id) : [];
+    const isCustomer = roles.some(role => role.name.toLowerCase() === 'customer');
+    if (!isCustomer) return res.json(otpResponse({ expiresIn: Number(process.env.OTP_EXPIRY_SECONDS || 300), resendAfter: Number(process.env.OTP_RESEND_COOLDOWN_SECONDS || 60) }));
+    return res.json(otpResponse(await otpService.issue({ destination: phone, purpose: 'LOGIN', userId: user.id }), 'Verification code sent.'));
+  } catch (error) { return handleAuthError(res, error, 'Unable to send a verification code'); }
+};
+
+exports.verifyLoginOtp = async (req, res) => {
+  try {
+    const phone = normalizeMobile(req.body);
+    const code = typeof req.body?.otp === 'string' ? req.body.otp : '';
+    if (!new RegExp(`^\\d{${Number(process.env.OTP_LENGTH || 6)}}$`).test(code)) throw new AuthError(400, 'Enter the verification code');
+    const record = await otpService.consume({ destination: phone, purpose: 'LOGIN', code });
+    const user = await accountLookup(phone);
+    const roles = user ? await getAssignedRoles(user.id) : [];
+    if (!user || !roles.some(role => role.name.toLowerCase() === 'customer') || String(record.user_id) !== String(user.id)) {
+      throw new AuthError(401, 'The verification code is invalid or expired.');
+    }
+    await user.update({ last_login_at: new Date() });
+    await createSession(user, req, res, { authMode: 'customer' });
+    const access = await getUserAccess(user.id, false, true);
+    return res.json({ success: true, message: 'Login successful', user: publicUser(user), ...access, testModeSession: false });
+  } catch (error) { return handleAuthError(res, error, 'Unable to log in'); }
+};
+
+exports.resendOtp = async (req, res) => {
+  try {
+    const phone = normalizeMobile(req.body);
+    const purpose = req.body?.purpose === 'register' ? 'VERIFY_PHONE' : req.body?.purpose === 'login' ? 'LOGIN' : null;
+    if (!purpose) throw new AuthError(400, 'OTP purpose must be register or login');
+    if (purpose === 'VERIFY_PHONE' && await accountLookup(phone)) return res.json(otpResponse({ expiresIn: Number(process.env.OTP_EXPIRY_SECONDS || 300), resendAfter: Number(process.env.OTP_RESEND_COOLDOWN_SECONDS || 60) }));
+    const user = purpose === 'LOGIN' ? await accountLookup(phone) : null;
+    if (purpose === 'LOGIN' && !user) return res.json(otpResponse({ expiresIn: Number(process.env.OTP_EXPIRY_SECONDS || 300), resendAfter: Number(process.env.OTP_RESEND_COOLDOWN_SECONDS || 60) }));
+    const result = await otpService.issue({ destination: phone, purpose, userId: user?.id || null });
+    return res.json(otpResponse(result, 'A new verification code has been sent.'));
+  } catch (error) { return handleAuthError(res, error, 'Unable to resend the verification code'); }
+};
+
+/* ORIGINAL IMPLEMENTATION (Git HEAD), retained as commented source:
+exports.getConfig = (req, res) => res.json({
+  success: true,
+  testModeEnabled: isTestModeEnabled(),
+  testLoginAvailable: isTestModeEnabled() && Boolean(process.env.AUTH_TEST_USER_EMAIL)
+});
+*/
+// NEW IMPLEMENTATION: existing config fields stay active and admin test mode is added.
+exports.getConfig = (req, res) => res.json({
+  success: true,
+  testModeEnabled: isTestModeEnabled(),
+  testLoginAvailable: isTestModeEnabled() && Boolean(process.env.AUTH_TEST_USER_EMAIL),
+  adminTestModeEnabled: isAdminTestModeEnabled()
+});
+
+exports.createAdminTestSession = async (req, res) => {
+  try {
+    if (!isAdminTestModeEnabled()) return res.status(404).json({ success: false, message: 'Not found' });
+    const configuredEmail = String(process.env.ADMIN_TEST_USER_EMAIL || '').trim().toLowerCase();
+    if (!configuredEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredEmail)) {
+      throw new AuthError(503, 'Admin Test Mode requires a valid ADMIN_TEST_USER_EMAIL');
+    }
+    const user = await db.User.findOne({
+      where: { email: configuredEmail, is_active: true, deleted_at: null },
+      attributes: ['id', 'username', 'email', 'first_name', 'last_name']
+    });
+    if (!user) throw new AuthError(503, 'Configured Admin Test Mode account is unavailable');
+    const roles = await getAssignedRoles(user.id);
+    const roleNames = roles.map(role => role.name.toLowerCase());
+    if (!roleNames.some(name => name !== 'customer') || roleNames.includes('customer')) {
+      throw new AuthError(503, 'Admin Test Mode account must have active admin roles and no Customer role');
+    }
+    const permissions = await getEffectivePermissionNames(user.id);
+    if (!permissions.length) throw new AuthError(503, 'Admin Test Mode account has no active permissions');
+    const issued = await createSession(user, req, res, {
+      adminTestMode: true,
+      ttlMs: ADMIN_TEST_SESSION_TTL_MS,
+      exposeToken: true
+    });
+    return res.set('Cache-Control', 'no-store').json({
+      success: true,
+      message: 'Admin test session established',
+      user: publicUser(user),
+      roles: roles.map(role => role.display_name || role.name),
+      permissions,
+      adminTestToken: issued.token,
+      testModeSession: true,
+      expiresAt: issued.session.expires_at
+    });
+  } catch (error) { return handleAuthError(res, error, 'Unable to establish admin test session'); }
+};
+
+exports.register = (req, res) => res.status(410).json({ success: false, message: 'Password registration is no longer available. Register with a mobile OTP.' });
 
 async function createTestSession(req, res) {
   if (!isTestModeEnabled()) throw new AuthError(401, 'Invalid email or password');
@@ -175,6 +279,11 @@ exports.login = async (req, res) => {
       await customerActivity.recordFailedLogin(email).catch(error => console.error('Failed login activity logging failed:', error));
       throw new AuthError(401, 'Invalid email or password');
     }
+    const assignedRoles = await getAssignedRoles(user.id);
+    if (assignedRoles.some(role => role.name.toLowerCase() === 'customer')
+      && assignedRoles.every(role => role.name.toLowerCase() === 'customer')) {
+      throw new AuthError(401, 'Invalid email or password');
+    }
     const successfulLoginUpdate = { failed_login_count: 0, locked_until: null, last_login_at: new Date() };
     if (legacyPassword) {
       successfulLoginUpdate.password_hash = await hashPassword(password);
@@ -190,6 +299,7 @@ exports.login = async (req, res) => {
   }
 };
 
+/* ORIGINAL IMPLEMENTATION (Git HEAD), retained as commented source:
 exports.logout = async (req, res) => {
   try {
     const customer = await customerActivity.findCustomerForUser(req.user);
@@ -202,10 +312,25 @@ exports.logout = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Unable to log out' });
   }
 };
+*/
+// NEW IMPLEMENTATION: active logout revokes all sessions and only avoids clearing
+// a cookie when the request authenticated with the separate bearer test token.
+exports.logout = async (req, res) => {
+  try {
+    const customer = await customerActivity.findCustomerForUser(req.user);
+    if (customer) await customerActivity.endSession(customer, req.authSession);
+    await req.authSession.update({ revoked_at: new Date() });
+    if (req.authMode !== 'admin-test') clearSessionCookie(res);
+    return res.json({ success: true, message: 'Logged out successfully' });
+  } catch (error) {
+    console.error('Logout failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to log out' });
+  }
+};
 
 exports.getCurrentUser = async (req, res) => {
   try {
-    const access = await getUserAccess(req.user.id, req.authMode === 'test');
+    const access = await getUserAccess(req.user.id, req.authMode === 'test', req.authMode === 'customer');
     return res.json({ success: true, user: publicUser(req.user), ...access, testModeSession: req.authMode === 'test' });
   } catch (error) {
     console.error('Get current user error:', error);

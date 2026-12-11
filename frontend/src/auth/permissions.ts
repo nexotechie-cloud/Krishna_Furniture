@@ -1,3 +1,5 @@
+import { isAdminLoginBypassed } from './adminBypass';
+
 export interface CurrentUserPermissions {
   user: { id: number; username: string; email: string; name: string };
   roles: string[];
@@ -8,9 +10,9 @@ export interface CurrentUserPermissions {
 export const hasPermission = (
   grantedPermissions: readonly string[],
   requiredPermission: string,
-): boolean => grantedPermissions.includes(requiredPermission);
+): boolean => isAdminLoginBypassed || grantedPermissions.includes(requiredPermission);
 
 export const hasAnyPermission = (
   grantedPermissions: readonly string[],
   requiredPermissions: readonly string[],
-): boolean => requiredPermissions.some(permission => grantedPermissions.includes(permission));
+): boolean => isAdminLoginBypassed || requiredPermissions.some(permission => grantedPermissions.includes(permission));

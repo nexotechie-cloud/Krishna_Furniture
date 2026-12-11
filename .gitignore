@@ -17,3 +17,5 @@ backend/uploads/
 
 # Local tooling secrets
 .continue/.env
+database/scripts/create_admin_user.sql
+database/scripts/assign_admin_permissions.sql

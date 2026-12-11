@@ -1,8 +1,10 @@
 'use strict';
 
+const { createTableIfMissing, addIndexIfMissing } = require('../migration-utils');
+
 module.exports = {
   async up(queryInterface, Sequelize) {
-    await queryInterface.createTable('customer_activity_sessions', {
+    await createTableIfMissing(queryInterface, 'customer_activity_sessions', {
       id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: false, autoIncrement: true, primaryKey: true },
       session_key: { type: Sequelize.CHAR(36), allowNull: false, unique: true },
       customer_id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: false, references: { model: 'customers', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'CASCADE' },
@@ -13,10 +15,10 @@ module.exports = {
       duration_seconds: { type: Sequelize.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
       created_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') },
     });
-    await queryInterface.addIndex('customer_activity_sessions', ['customer_id', 'started_at'], { name: 'idx_customer_activity_sessions_customer_started' });
-    await queryInterface.addIndex('customer_activity_sessions', ['customer_id', 'ended_at'], { name: 'idx_customer_activity_sessions_customer_ended' });
+    await addIndexIfMissing(queryInterface, 'customer_activity_sessions', ['customer_id', 'started_at'], { name: 'idx_customer_activity_sessions_customer_started' });
+    await addIndexIfMissing(queryInterface, 'customer_activity_sessions', ['customer_id', 'ended_at'], { name: 'idx_customer_activity_sessions_customer_ended' });
 
-    await queryInterface.createTable('customer_activities', {
+    await createTableIfMissing(queryInterface, 'customer_activities', {
       id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: false, autoIncrement: true, primaryKey: true },
       customer_id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: false, references: { model: 'customers', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'CASCADE' },
       activity_session_id: { type: Sequelize.BIGINT.UNSIGNED, allowNull: true, references: { model: 'customer_activity_sessions', key: 'id' }, onUpdate: 'CASCADE', onDelete: 'SET NULL' },
@@ -38,12 +40,12 @@ module.exports = {
       details: { type: Sequelize.JSON, allowNull: true },
       created_at: { type: Sequelize.DATE(3), allowNull: false, defaultValue: Sequelize.literal('CURRENT_TIMESTAMP(3)') },
     });
-    await queryInterface.addIndex('customer_activities', ['customer_id', 'occurred_at', 'id'], { name: 'idx_customer_activities_customer_time' });
-    await queryInterface.addIndex('customer_activities', ['customer_id', 'activity_type', 'occurred_at'], { name: 'idx_customer_activities_customer_type_time' });
-    await queryInterface.addIndex('customer_activities', ['activity_session_id', 'occurred_at'], { name: 'idx_customer_activities_session_time' });
-    await queryInterface.addIndex('customer_activities', ['customer_id', 'product_type', 'product_id'], { name: 'idx_customer_activities_customer_product' });
-    await queryInterface.addIndex('customer_activities', ['activity_session_id', 'view_key'], { name: 'idx_customer_activities_session_view' });
-    await queryInterface.addIndex('customer_activities', ['activity_session_id', 'tab_key', 'ended_at', 'last_seen_at'], { name: 'idx_customer_activities_tab_active' });
+    await addIndexIfMissing(queryInterface, 'customer_activities', ['customer_id', 'occurred_at', 'id'], { name: 'idx_customer_activities_customer_time' });
+    await addIndexIfMissing(queryInterface, 'customer_activities', ['customer_id', 'activity_type', 'occurred_at'], { name: 'idx_customer_activities_customer_type_time' });
+    await addIndexIfMissing(queryInterface, 'customer_activities', ['activity_session_id', 'occurred_at'], { name: 'idx_customer_activities_session_time' });
+    await addIndexIfMissing(queryInterface, 'customer_activities', ['customer_id', 'product_type', 'product_id'], { name: 'idx_customer_activities_customer_product' });
+    await addIndexIfMissing(queryInterface, 'customer_activities', ['activity_session_id', 'view_key'], { name: 'idx_customer_activities_session_view' });
+    await addIndexIfMissing(queryInterface, 'customer_activities', ['activity_session_id', 'tab_key', 'ended_at', 'last_seen_at'], { name: 'idx_customer_activities_tab_active' });
 
     await queryInterface.sequelize.query(`
       INSERT INTO customers (full_name, email, phone, is_active)
@@ -56,8 +58,7 @@ module.exports = {
     `);
   },
 
-  async down(queryInterface) {
-    await queryInterface.dropTable('customer_activities');
-    await queryInterface.dropTable('customer_activity_sessions');
+  async down() {
+    throw new Error('This schema migration is irreversible in production; tables and data are not dropped.');
   },
 };

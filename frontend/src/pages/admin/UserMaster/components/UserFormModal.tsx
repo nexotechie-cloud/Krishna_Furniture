@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AxiosError } from 'axios';
 import Button from '../../../../components/common/Button';
@@ -42,8 +42,6 @@ const UserFormModal = ({ open, mode, initialData, onClose, onSubmit }: Props) =>
   } : emptyForm);
   const [roles, setRoles] = useState<Role[]>([]);
   const [roleIds, setRoleIds] = useState<number[]>([]);
-  const [tab, setTab] = useState<'details' | 'roles'>('details');
-  const [roleSearch, setRoleSearch] = useState('');
   const [loadingRoles, setLoadingRoles] = useState(true);
   const [rolesError, setRolesError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -64,7 +62,7 @@ const UserFormModal = ({ open, mode, initialData, onClose, onSubmit }: Props) =>
       }
       if (!active) return;
       setRoles(roleResponse.data.data || []);
-      if (assigned) setRoleIds(assigned.data.data.flatMap(role => role.id == null ? [] : [role.id]));
+      if (assigned) setRoleIds(assigned.data.data.map(role => role.id).filter((id): id is number => id != null));
     }).catch((error: unknown) => {
       if (!active) return;
       const axiosError = error as AxiosError<{ message?: string }>;
@@ -76,37 +74,30 @@ const UserFormModal = ({ open, mode, initialData, onClose, onSubmit }: Props) =>
     return () => { active = false; };
   }, [open, mode, initialData]);
 
-  const selectedSet = useMemo(() => new Set(roleIds), [roleIds]);
-  const filteredRoles = useMemo(() => {
-    const term = roleSearch.trim().toLowerCase();
-    if (!term) return roles;
-    return roles.filter(role => `${role.display_name || ''} ${role.name || ''} ${role.description || ''}`.toLowerCase().includes(term));
-  }, [roles, roleSearch]);
-  const filteredIds = filteredRoles.flatMap(role => role.id == null ? [] : [role.id]);
-  const visibleAllSelected = filteredIds.length > 0 && filteredIds.every(id => selectedSet.has(id));
-
   const updateForm = <K extends keyof UserForm>(key: K, value: UserForm[K]) => {
     setForm(current => ({ ...current, [key]: value }));
     setErrors(current => ({ ...current, [key]: '' }));
   };
 
-  const toggleRole = (id: number) => setRoleIds(ids =>
-    ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
+  const selectedRoles = roles.filter(role => role.id != null && roleIds.includes(role.id));
+  const internal = selectedRoles.some(role => role.name?.toLowerCase() !== 'customer');
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (loadingRoles || rolesError || submitting) return;
     const next: Record<string, string> = {};
     if (!form.full_name.trim()) next.full_name = 'Full name is required';
-    if (!form.username.trim()) next.username = 'Username is required';
-    if (!form.email.trim()) next.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = 'Enter a valid email address';
-    if (mode === 'add' && !form.password) next.password = 'Password is required';
-    if ((mode === 'add' || form.password) && (form.password.length < 10 || form.password.length > 128 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password))) next.password = 'Use 10–128 characters with at least one letter and one number';
-    if ((mode === 'add' || form.password) && form.password !== form.confirm_password) next.confirm_password = 'Passwords do not match';
+    if (!/^(?:\d{10}|\+\d{7,15})$/.test(form.contact_number.trim().replace(/[\s()-]/g, ''))) next.contact_number = 'Enter a valid phone number';
+    if (!roleIds.length) next.roles = 'Select at least one role';
+    if (internal && !form.username.trim()) next.username = 'Username is required for internal users';
+    if (internal && !form.email.trim()) next.email = 'Email is required for internal users';
+    else if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = 'Enter a valid email address';
+    if (internal && mode === 'add' && !form.password) next.password = 'Password is required for internal users';
+    if (internal && (mode === 'add' || form.password) && (form.password.length < 10 || form.password.length > 128 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password))) next.password = 'Use 10–128 characters with at least one letter and one number';
+    if ((internal && (mode === 'add' || form.password)) && form.password !== form.confirm_password) next.confirm_password = 'Passwords do not match';
     setErrors(next);
     setSubmitError('');
-    if (Object.keys(next).length) { setTab('details'); return; }
+    if (Object.keys(next).length) return;
 
     const [first_name, ...last] = form.full_name.trim().split(/\s+/);
     setSubmitting(true);
@@ -132,50 +123,27 @@ const UserFormModal = ({ open, mode, initialData, onClose, onSubmit }: Props) =>
   const inputStyle = { width: '100%', padding: 10, boxSizing: 'border-box' as const };
 
   return (
-    <Modal open={open} onClose={onClose} title={mode === 'add' ? 'Create User' : 'Edit User'} size="large">
+    <Modal open={open} onClose={onClose} title={mode === 'add' ? 'Create User' : 'Edit User'} size="large" className="master-dialog">
       <form className="master-form" onSubmit={submit}>
-        <div className="master-tabs" role="tablist" aria-label="User form sections">
-          <Button type="button" variant={tab === 'details' ? 'primary' : 'ghost'} onClick={() => setTab('details')}>Details</Button>
-          <Button type="button" variant={tab === 'roles' ? 'primary' : 'ghost'} onClick={() => setTab('roles')}>Roles ({loadingRoles ? 'Loading…' : roleIds.length})</Button>
-        </div>
         {submitError && <p className="master-form-error" role="alert">{submitError}</p>}
 
-        {tab === 'details' ? (
           <div className="master-form-grid">
+            <label>Role(s)<select value="" onChange={event => { const id = Number(event.target.value); if (id && !roleIds.includes(id)) setRoleIds(current => [...current, id]); }} disabled={loadingRoles || Boolean(rolesError)}>
+              <option value="">{loadingRoles ? 'Loading roles…' : rolesError ? 'Roles unavailable' : 'Select a role'}</option>
+              {roles.filter(role => role.id != null && !roleIds.includes(role.id)).map(role => <option key={role.id} value={role.id}>{role.display_name || role.name}</option>)}
+            </select><div className="user-role-chips">{selectedRoles.map(role => <button type="button" key={role.id} className="user-role-chip" onClick={() => setRoleIds(ids => ids.filter(id => id !== role.id))}>{role.display_name || role.name} ×</button>)}</div>{errors.roles && <small className="field-error">{errors.roles}</small>}{rolesError && <small className="field-error" role="alert">{rolesError}</small>}{!loadingRoles && !rolesError && roles.length === 0 && <small className="master-form-muted">Create a role in Role Master first.</small>}</label>
             <label>Full Name<input autoComplete="name" value={form.full_name} maxLength={201} onChange={event => updateForm('full_name', event.target.value)} style={inputStyle} />{errors.full_name && <small className="field-error">{errors.full_name}</small>}</label>
-            <label>Username<input autoComplete="username" value={form.username} maxLength={100} onChange={event => updateForm('username', event.target.value)} style={inputStyle} />{errors.username && <small className="field-error">{errors.username}</small>}</label>
-            <label className="master-form-span">Email<input type="email" autoComplete="email" value={form.email} maxLength={254} onChange={event => updateForm('email', event.target.value)} style={inputStyle} />{errors.email && <small className="field-error">{errors.email}</small>}</label>
-            <label>Contact Number<input type="tel" autoComplete="tel" value={form.contact_number} maxLength={20} onChange={event => updateForm('contact_number', event.target.value)} style={inputStyle} /></label>
+            {internal && <label>Username<input autoComplete="username" value={form.username} maxLength={100} onChange={event => updateForm('username', event.target.value)} style={inputStyle} />{errors.username && <small className="field-error">{errors.username}</small>}</label>}
+            {internal && <label className="master-form-span">Email Address<input type="email" autoComplete="email" value={form.email} maxLength={254} onChange={event => updateForm('email', event.target.value)} style={inputStyle} />{errors.email && <small className="field-error">{errors.email}</small>}</label>}
+            <label>Phone Number<input type="tel" autoComplete="tel" value={form.contact_number} maxLength={20} onChange={event => updateForm('contact_number', event.target.value)} style={inputStyle} />{errors.contact_number && <small className="field-error">{errors.contact_number}</small>}</label>
+
             <label>Account Status<select value={form.account_status} onChange={event => updateForm('account_status', event.target.value as UserForm['account_status'])} style={inputStyle}><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
-            {(mode === 'add' || form.password) && <>
+            {internal && (mode === 'add' || form.password) && <>
               <label>Password<input type="password" autoComplete={mode === 'add' ? 'new-password' : 'new-password'} value={form.password} onChange={event => updateForm('password', event.target.value)} style={inputStyle} />{errors.password && <small className="field-error">{errors.password}</small>}</label>
               <label>Confirm Password<input type="password" autoComplete="new-password" value={form.confirm_password} onChange={event => updateForm('confirm_password', event.target.value)} style={inputStyle} />{errors.confirm_password && <small className="field-error">{errors.confirm_password}</small>}</label>
             </>}
             {mode === 'edit' && !form.password && <p className="master-form-muted master-form-span">Leave password blank to keep the current password.</p>}
           </div>
-        ) : (
-          <section className="permission-panel" aria-label="User role assignments">
-            {loadingRoles && <p className="master-form-muted">Loading roles…</p>}
-            {rolesError && <p className="master-form-error" role="alert">{rolesError}</p>}
-            {!loadingRoles && !rolesError && roles.length === 0 && <p className="master-form-muted">No roles are available. Create a role in Role Master first.</p>}
-            {!loadingRoles && !rolesError && roles.length > 0 && <>
-              <div className="permission-toolbar">
-                <label className="permission-search-label"><span>Search roles</span><input type="search" value={roleSearch} onChange={event => setRoleSearch(event.target.value)} placeholder="Search by role name" /></label>
-                <div className="permission-actions"><span>{roleIds.length} of {roles.length} selected</span><Button type="button" variant="ghost" onClick={() => setRoleIds(ids => {
-                  const next = new Set(ids);
-                  filteredIds.forEach(id => visibleAllSelected ? next.delete(id) : next.add(id));
-                  return [...next];
-                })}>{visibleAllSelected ? (roleSearch ? 'Deselect Results' : 'Deselect All') : (roleSearch ? 'Select Results' : 'Select All')}</Button></div>
-              </div>
-              <div className="role-selection-list">
-                {filteredRoles.length ? filteredRoles.map(role => role.id != null && <label className="role-selection-item" key={role.id}>
-                  <input type="checkbox" checked={selectedSet.has(role.id)} onChange={() => toggleRole(role.id!)} />
-                  <span><strong>{role.display_name || role.name}</strong><small>{role.name}{role.description ? ` · ${role.description}` : ''}</small></span>
-                </label>) : <p className="master-form-muted">No roles match “{roleSearch}”.</p>}
-              </div>
-            </>}
-          </section>
-        )}
 
         <div className="master-form-footer">
           <Button type="button" variant="ghost" onClick={onClose} disabled={submitting}>Cancel</Button>

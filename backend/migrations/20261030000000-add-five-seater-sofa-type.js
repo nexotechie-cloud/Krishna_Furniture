@@ -1,18 +1,15 @@
 'use strict';
 
+const { changeColumnIfDefinitionDiffers } = require('../migration-utils');
+
 module.exports = {
-  async up(queryInterface) {
-    await queryInterface.sequelize.query(
-      "ALTER TABLE `sofa_models` MODIFY `sofa_type` ENUM('2_SEATER','3_SEATER','5_SEATER','L_SHAPE','CHAISE') NOT NULL;"
-    );
+  async up(queryInterface, Sequelize) {
+    await changeColumnIfDefinitionDiffers(queryInterface, 'sofa_models', 'sofa_type', {
+      type: Sequelize.ENUM('2_SEATER', '3_SEATER', '5_SEATER', 'L_SHAPE', 'CHAISE'), allowNull: false
+    }, current => !String(current.type).includes('5_SEATER'));
   },
 
-  async down(queryInterface) {
-    await queryInterface.sequelize.query(
-      "UPDATE `sofa_models` SET `sofa_type` = '3_SEATER' WHERE `sofa_type` = '5_SEATER';"
-    );
-    await queryInterface.sequelize.query(
-      "ALTER TABLE `sofa_models` MODIFY `sofa_type` ENUM('2_SEATER','3_SEATER','L_SHAPE','CHAISE') NOT NULL;"
-    );
+  async down() {
+    throw new Error('This schema migration is irreversible in production; enum values are not removed.');
   }
 };

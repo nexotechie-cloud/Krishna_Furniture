@@ -1,15 +1,18 @@
 'use strict';
 
+const { addColumnIfMissing, requireTable } = require('../migration-utils');
+
 module.exports = {
-  async up(queryInterface) {
-    await queryInterface.sequelize.query(
-      "ALTER TABLE `sofa_models` ADD COLUMN `stock_status` ENUM('IN_STOCK','OUT_OF_STOCK','LOW_STOCK') NOT NULL DEFAULT 'IN_STOCK' AFTER `starting_price`;"
-    );
+  async up(queryInterface, Sequelize) {
+    await requireTable(queryInterface, 'sofa_models');
+    await addColumnIfMissing(queryInterface, 'sofa_models', 'stock_status', {
+      type: Sequelize.ENUM('IN_STOCK', 'OUT_OF_STOCK', 'LOW_STOCK'),
+      allowNull: false,
+      defaultValue: 'IN_STOCK'
+    });
   },
 
-  async down(queryInterface) {
-    await queryInterface.sequelize.query(
-      'ALTER TABLE `sofa_models` DROP COLUMN `stock_status`;'
-    );
+  async down() {
+    throw new Error('This schema migration is irreversible in production; columns are not dropped.');
   }
 };

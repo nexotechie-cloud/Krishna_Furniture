@@ -21,7 +21,8 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "X-CSRF-Protection"],
+    // ORIGINAL IMPLEMENTATION (Git HEAD): allowedHeaders: ["Content-Type", "X-CSRF-Protection"],
+    allowedHeaders: ["Content-Type", "X-CSRF-Protection", "Authorization"],
   }),
 );
 app.use(express.json({ limit: "20kb", strict: true }));
@@ -87,6 +88,7 @@ app.use("/api/reviews", require("./routes/reviewRoutes"));
 app.use("/api/sofas", require("./routes/sofaRoutes"));
 app.use("/api/orders", require("./routes/orderRoutes"));
 app.use("/api/mattresses", require("./routes/mattressRoutes"));
+app.use('/api/pricing', require('./routes/pricingRoutes'));
 
 app.get("/api/health", (req, res) => {
   res.json({
