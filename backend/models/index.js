@@ -46,6 +46,8 @@ if (db.FileRoleAccess && db.Role) db.FileRoleAccess.belongsTo(db.Role, { foreign
 if (db.FileRoleAccess && db.User) db.FileRoleAccess.belongsTo(db.User, { foreignKey: 'granted_by', as: 'GrantedBy', constraints: false });
 if (db.Color && db.ColorGroup) db.Color.belongsTo(db.ColorGroup, { foreignKey: 'color_group_id', as: 'ColorGroupId', constraints: false });
 if (db.SofaModel && db.User) db.SofaModel.belongsTo(db.User, { foreignKey: 'created_by', as: 'CreatedBy', constraints: false });
+if (db.SofaModel && db.Variant) db.SofaModel.belongsTo(db.Variant, { foreignKey: 'variant_id', as: 'VariantId', constraints: false });
+if (db.SofaModel && db.Size) db.SofaModel.belongsTo(db.Size, { foreignKey: 'size_id', as: 'SizeId', constraints: false });
 if (db.SofaImage && db.SofaModel) db.SofaImage.belongsTo(db.SofaModel, { foreignKey: 'sofa_model_id', as: 'SofaModelId', constraints: false });
 if (db.SofaImage && db.Color) db.SofaImage.belongsTo(db.Color, { foreignKey: 'color_id', as: 'ColorId', constraints: false });
 if (db.SofaModel && db.SofaImage) db.SofaModel.hasMany(db.SofaImage, { foreignKey: 'sofa_model_id', as: 'Images', constraints: false });

@@ -3,12 +3,12 @@ import { Link, useParams } from 'react-router-dom';
 import type { AxiosError } from 'axios';
 import api from '../../../api/axios';
 import { getProductReviews } from '../../../api/reviewApi';
+import RatingStars from '../../../components/common/RatingStars';
 import './Products.css';
 
 type Product = { id: number; name: string; description?: string; status?: string; slug?: string; model_code?: string; product_code?: string; starting_price?: number | string; price?: number | string; image_url?: string };
 type ProductReview = { id: number; rating: number; comment?: string; author_name: string; author_type: string; reply_text?: string | null; created_at: string };
 const productPrice = (product: Product) => Number(product.starting_price ?? product.price ?? 0).toLocaleString('en-IN');
-const stars = (rating: number) => '★'.repeat(rating) + '☆'.repeat(5 - rating);
 
 const Products = () => {
   const { type, id } = useParams();
@@ -50,7 +50,7 @@ const Products = () => {
     <Link className="products-back-link" to="/products">← All products</Link>
     {loading ? <p className="products-message">Loading product…</p> : error ? <p className="products-message">{error}</p> : product ? <>
       <section className="product-detail-summary"><span className="product-detail-eyebrow">{type.toUpperCase() === 'SOFA' ? 'SOFA' : 'MATTRESS'} · {product.model_code || product.product_code || ''}</span><h1>{product.name}</h1>{product.description && <p>{product.description}</p>}<strong>₹{productPrice(product)}</strong></section>
-      <section className="customer-review-section"><header><div><span className="product-detail-eyebrow">CUSTOMER FEEDBACK</span><h2>Reviews</h2></div><span>{reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span></header>{reviews.length ? <div className="customer-review-list">{reviews.map((review) => <article className="customer-review-card" key={review.id}><div className="customer-review-card-heading"><strong>{review.author_name}</strong><span className="customer-review-stars" aria-label={`${review.rating} out of 5 stars`}>{stars(review.rating)}</span></div><p>{review.comment}</p>{review.reply_text && <div className="customer-owner-reply"><strong>Owner</strong><p>{review.reply_text}</p></div>}</article>)}</div> : <p className="products-message">No Reviews Yet</p>}</section>
+      <section className="customer-review-section"><header><div><span className="product-detail-eyebrow">CUSTOMER FEEDBACK</span><h2>Reviews</h2></div><span>{reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span></header>{reviews.length ? <div className="customer-review-list">{reviews.map((review) => <article className="customer-review-card" key={review.id}><div className="customer-review-card-heading"><strong>{review.author_name}</strong><RatingStars rating={review.rating} className="customer-review-stars" /></div><p>{review.comment}</p>{review.reply_text && <div className="customer-owner-reply"><strong>Owner</strong><p>{review.reply_text}</p></div>}</article>)}</div> : <p className="products-message">No Reviews Yet</p>}</section>
     </> : null}
   </main>;
 

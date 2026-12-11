@@ -27,7 +27,7 @@ type Enquiry = {
   status: string;
   quotation_amount?: string | number;
   created_at: string;
-  CustomerId?: { full_name: string; email: string; phone?: string };
+  CustomerId?: { full_name: string; email: string; phone?: string; profile_image_url?: string | null };
   Attachments?: Array<{ id: number; FileId?: { original_name: string; storage_path: string; mime_type: string } }>;
   Quotations?: Array<{
     id: number;
@@ -67,6 +67,8 @@ const dimension = (enquiry: Enquiry) =>
   ]
     .filter(Boolean)
     .join(" × ") || "Not specified";
+const initials = (name?: string) =>
+  (name || "Customer").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
 const Enquiries = () => {
   const [items, setItems] = useState<Enquiry[]>([]);
@@ -260,6 +262,26 @@ const Enquiries = () => {
   const newCount = items.filter((item) => item.status === "NEW").length;
   const quotedCount = items.filter((item) => item.status === "QUOTED").length;
   const activeCount = items.filter((item) => item.status === "IN_DISCUSSION").length;
+  const chatEntries = selected
+    ? [
+        ...(selected.Messages || []).map((item) => ({
+          kind: "message" as const,
+          id: `message-${item.id}`,
+          sender_type: item.sender_type,
+          message: item.message,
+          created_at: item.created_at,
+        })),
+        ...(selected.Quotations || []).map((quote) => ({
+          kind: "quotation" as const,
+          id: `quotation-${quote.id}`,
+          sender_type: "STAFF",
+          message: quote.message || "",
+          created_at: quote.sent_at,
+          amount: quote.amount,
+          version_no: quote.version_no,
+        })),
+      ].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    : [];
   return (
     <main className="enquiries">
       <header className="enquiries-heading">
@@ -365,16 +387,19 @@ const Enquiries = () => {
                 <span className="enquiry-eyebrow">
                   ENQUIRY {selected.enquiry_no}
                 </span>
-                <label className="enquiry-status-control"><span>Status</span><select
-                    aria-label="Enquiry status"
-                    value={selected.status}
-                    disabled={saving}
-                    onChange={(e) => handleStatus(e.target.value)}
-                  >
-                    {Object.entries(statusLabels).map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
-                    ))}
-                  </select></label>
+                <div className="enquiry-status-control">
+                  <div className="enquiry-current-status">
+                    <span>Current status</span>
+                    <strong className={`enquiry-current-status-badge status-${selected.status.toLowerCase()}`}>{statusLabels[selected.status] || selected.status}</strong>
+                  </div>
+                  <label className="enquiry-status-change">
+                    <span>Change status</span>
+                    <select aria-label="Change enquiry status" value={selected.status} disabled={saving} onChange={(event) => void handleStatus(event.target.value)}>
+                      {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                    <small>Status updates after you choose a new stage.</small>
+                  </label>
+                </div>
               </div>
               <h2>{selected.CustomerId?.full_name || "Customer"}</h2>
               <p className="enquiry-requirement">{selected.requirement}</p>
@@ -408,18 +433,26 @@ const Enquiries = () => {
                   </strong>
                 </div>
               </div>
-              <section className="enquiry-attachments" aria-label="Customer enquiry images">
-                <h3>Customer enquiry images</h3>
-                {selected.Attachments?.length ? (
-                  <div className="enquiry-image-grid">
-                    {selected.Attachments.map((attachment) => attachment.FileId ? (
-                      <a key={attachment.id} href={resolveEnquiryImageUrl(attachment.FileId.storage_path)} target="_blank" rel="noreferrer" title={attachment.FileId.original_name}>
-                        <img src={resolveEnquiryImageUrl(attachment.FileId.storage_path)} alt={attachment.FileId.original_name} />
-                        <span>{attachment.FileId.original_name}</span>
-                      </a>
-                    ) : null)}
-                  </div>
-                ) : <p className="enquiry-no-images">No customer images were attached to this enquiry.</p>}
+              <section className="enquiry-conversation" aria-label="Enquiry question history">
+                <header className="enquiry-chat-header">
+                  <span className="enquiry-chat-avatar">
+                    {initials(selected.CustomerId?.full_name)}
+                    {selected.CustomerId?.profile_image_url && <img src={selected.CustomerId.profile_image_url} alt="" onError={(event) => event.currentTarget.remove()} />}
+                  </span>
+                  <div className="enquiry-chat-contact"><h3>{selected.CustomerId?.full_name || "Customer"}</h3><p>Customer enquiry</p></div>
+                  <span className="enquiry-chat-count">{chatEntries.length} updates</span>
+                </header>
+                {chatEntries.length ? <div className="enquiry-message-list">{chatEntries.map((item) => {
+                  const fromCustomer = item.sender_type !== "STAFF";
+                  return <article className={`enquiry-message ${fromCustomer ? "from-customer" : "from-team"}`} key={item.id}>
+                    {fromCustomer && <span className="enquiry-message-avatar">{initials(selected.CustomerId?.full_name)}{selected.CustomerId?.profile_image_url && <img src={selected.CustomerId.profile_image_url} alt="" onError={(event) => event.currentTarget.remove()} />}</span>}
+                    <div className="enquiry-message-bubble">
+                      <div className="enquiry-message-meta"><strong>{item.kind === "quotation" ? `Quotation · v${item.version_no}` : fromCustomer ? (selected.CustomerId?.full_name || "Customer") : "Your team"}</strong><time>{formatDateTime(item.created_at)}</time></div>
+                      {item.kind === "quotation" && <div className="enquiry-chat-quote"><span>Quotation amount</span><strong>{formatMoney(item.amount)}</strong></div>}
+                      {item.message && <p>{item.message}</p>}
+                    </div>
+                  </article>;
+                })}</div> : <div className="enquiry-conversation-empty"><span aria-hidden="true">◌</span><strong>No messages yet</strong><p>Use the reply box below to start the conversation with this customer.</p></div>}
               </section>
               {selected.Quotations?.length ? (
                 <div className="enquiry-quote-history">
@@ -433,43 +466,32 @@ const Enquiries = () => {
                   ))}
                 </div>
               ) : null}
-              <section className="enquiry-conversation" aria-label="Enquiry conversation">
-                <header><div><h3>Conversation</h3><p>Customer and team messages for this enquiry.</p></div><span>{selected.Messages?.length || 0} messages</span></header>
-                {selected.Messages?.length ? <div className="enquiry-message-list">{selected.Messages.map((item) => (
-                  <article className={`enquiry-message ${item.sender_type === "STAFF" ? "from-team" : "from-customer"}`} key={item.id}>
-                    <div className="enquiry-message-meta"><strong>{item.sender_type === "STAFF" ? "Your team" : (selected.CustomerId?.full_name || "Customer")}</strong><time>{formatDateTime(item.created_at)}</time></div>
-                    <p>{item.message}</p>
-                  </article>
-                ))}</div> : <div className="enquiry-conversation-empty"><span aria-hidden="true">◌</span><strong>No messages yet</strong><p>Use the reply box below to start the conversation with this customer.</p></div>}
+              <section className="enquiry-attachments" aria-label="Customer enquiry images">
+                <h3>Customer enquiry images</h3>
+                {selected.Attachments?.length ? (
+                  <div className="enquiry-image-grid">
+                    {selected.Attachments.map((attachment) => attachment.FileId ? (
+                      <a key={attachment.id} href={resolveEnquiryImageUrl(attachment.FileId.storage_path)} target="_blank" rel="noreferrer" title={attachment.FileId.original_name}>
+                        <img src={resolveEnquiryImageUrl(attachment.FileId.storage_path)} alt={attachment.FileId.original_name} />
+                        <span>{attachment.FileId.original_name}</span>
+                      </a>
+                    ) : null)}
+                  </div>
+                ) : <p className="enquiry-no-images">No customer images were attached to this enquiry.</p>}
               </section>
               <form className="enquiry-quote-form" onSubmit={handleQuote}>
+                <h3>Prepare quotation</h3>
                 <label htmlFor="quote-amount">Quotation amount</label>
-                <input
-                  id="quote-amount"
-                  required
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="₹ Enter amount"
-                />
+                <input id="quote-amount" required type="number" min="1" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="₹ Enter amount" />
                 <label htmlFor="quote-message">Message</label>
-                <textarea
-                  id="quote-message"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Add a note for the customer..."
-                />
+                <textarea id="quote-message" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Add a note for the customer..." />
                 <label htmlFor="quote-images">Quotation images <span className="enquiry-optional-label">(optional · up to 10)</span></label>
                 <div className="enquiry-quote-image-picker">
                   <label className={`enquiry-quote-image-drop ${quoteDropActive ? "is-dragging" : ""}`} htmlFor="quote-images" onDragOver={(event) => { event.preventDefault(); setQuoteDropActive(true); }} onDragLeave={() => setQuoteDropActive(false)} onDrop={(event) => { event.preventDefault(); setQuoteDropActive(false); addQuoteImages(Array.from(event.dataTransfer.files)); }}><span aria-hidden="true">＋</span><strong>Drop images here or browse files</strong><small>Select multiple JPEG or PNG images · 5 MB max each · up to 10</small></label>
                   <input id="quote-images" className="enquiry-quote-image-input" type="file" accept="image/jpeg,image/png" multiple disabled={saving} onChange={(event) => { addQuoteImages(Array.from(event.target.files || [])); event.target.value = ""; }} />
                   {quoteImages.length > 0 && <div className="enquiry-quote-image-previews">{quoteImages.map((image, index) => <div className="enquiry-quote-image-preview" key={`${image.name}-${image.lastModified}-${index}`}><img src={quoteImagePreviews[index]} alt={`Quotation attachment ${index + 1}: ${image.name}`} /><span title={image.name}>{image.name} · {(image.size / (1024 * 1024)).toFixed(2)} MB</span><button type="button" onClick={() => setQuoteImages((current) => current.filter((_, imageIndex) => imageIndex !== index))} disabled={saving}>Remove</button></div>)}</div>}
                 </div>
-                <button type="submit" disabled={saving}>
-                  {saving ? "Saving…" : "Send quotation"}
-                </button>
+                <button type="submit" disabled={saving}>{saving ? "Saving…" : "Send quotation"}</button>
               </form>
               <form className="enquiry-reply-form" onSubmit={handleReply}>
                 <div className="enquiry-reply-heading"><div><label htmlFor="enquiry-reply">Reply to customer</label><p>Your reply will appear in the conversation as a team message.</p></div></div>

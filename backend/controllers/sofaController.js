@@ -5,7 +5,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
 const { Op } = require("sequelize");
-const { SofaModel, SofaConfiguration, SofaImage, SofaColor, Color, File, User } = db;
+const { SofaModel, SofaConfiguration, SofaImage, SofaColor, Color, File, User, Variant, Size } = db;
 const sofaTypes = ["2_SEATER", "3_SEATER", "5_SEATER", "L_SHAPE", "CHAISE"];
 const statuses = ["DRAFT", "ACTIVE", "INACTIVE"];
 const variantStatuses = ["DRAFT", "ACTIVE"];
@@ -158,6 +158,34 @@ const validateColorIds = async (colorIds, transaction) => {
   if (colorIds === null) return;
   const colors = await Color.findAll({ where: { id: colorIds, is_active: true }, attributes: ["id"], transaction });
   if (colors.length !== colorIds.length) throw Object.assign(new Error("One or more selected colors are unavailable"), { status: 400 });
+};
+
+const validateSofaVariant = async (value, transaction) => {
+  const variantId = Number(value);
+  if (!Number.isSafeInteger(variantId) || variantId < 1)
+    throw Object.assign(new Error("Select a valid sofa variant"), { status: 400 });
+  const variant = await Variant.findOne({
+    where: { id: variantId, product_type: "SOFA", is_active: true },
+    attributes: ["id"],
+    transaction,
+  });
+  if (!variant)
+    throw Object.assign(new Error("Select an active sofa variant"), { status: 400 });
+  return variantId;
+};
+
+const validateSofaSize = async (value, transaction) => {
+  const sizeId = Number(value);
+  if (!Number.isSafeInteger(sizeId) || sizeId < 1)
+    throw Object.assign(new Error("Select a valid sofa size"), { status: 400 });
+  const size = await Size.findOne({
+    where: { id: sizeId, product_type: "SOFA", is_active: true },
+    attributes: ["id"],
+    transaction,
+  });
+  if (!size)
+    throw Object.assign(new Error("Select an active sofa size"), { status: 400 });
+  return sizeId;
 };
 
 const getUploaderId = async (transaction) => {
@@ -315,11 +343,13 @@ const saveColorImages = async (sofa, colorFiles, colorIds, transaction) => {
 };
 
 const include = [
+  { model: Variant, as: "VariantId", attributes: ["id", "name"], required: false },
+  { model: Size, as: "SizeId", attributes: ["id", "name", "dimensions"], required: false },
   {
     model: Color,
     as: "Colors",
     attributes: ["id", "name", "hex_code"],
-    through: { attributes: ["price", "stock_status"] },
+    through: { attributes: ["price", "stock_status", "status"] },
     required: false,
   },
   {
@@ -361,6 +391,8 @@ const present = (sofa) => {
   const result = sofa.toJSON();
   result.configuration_count = result.Configurations?.length || 0;
   result.color_ids = (result.Colors || []).map((color) => color.id);
+  result.variant_id = result.variant_id || result.VariantId?.id || null;
+  result.size_id = result.size_id || result.SizeId?.id || null;
   const defaultImages = (result.Images || []).filter((image) => image.color_id == null);
   result.image_url = defaultImages.find((image) => image.is_primary)?.FileId?.storage_path || defaultImages[0]?.FileId?.storage_path || null;
   result.default_images = defaultImages.map((image) => ({ id: image.id, url: image.FileId?.storage_path || null }));
@@ -448,6 +480,12 @@ exports.create = async (req, res) => {
   const sofaType = String(fields.sofa_type || "").toUpperCase();
   const price = Number(fields.starting_price);
   const stockStatus = String(fields.stock_status || "IN_STOCK").toUpperCase();
+  let variantId;
+  try { variantId = await validateSofaVariant(fields.variant_id); }
+  catch (error) { return res.status(error.status || 400).json({ success: false, message: error.message }); }
+  let sizeId;
+  try { sizeId = await validateSofaSize(fields.size_id); }
+  catch (error) { return res.status(error.status || 400).json({ success: false, message: error.message }); }
   let colorIds;
   try { colorIds = parseColorIds(fields.color_ids) || []; }
   catch (error) { return res.status(error.status || 400).json({ success: false, message: error.message }); }
@@ -484,6 +522,8 @@ exports.create = async (req, res) => {
         model_code: modelCode(),
         name,
         sofa_type: sofaType,
+        variant_id: variantId,
+        size_id: sizeId,
         description: String(fields.description || "").trim() || null,
         starting_price: price,
         stock_status: stockStatus,
@@ -543,6 +583,18 @@ exports.update = async (req, res) => {
   if (fields.name !== undefined) updates.name = String(fields.name).trim();
   if (fields.sofa_type !== undefined)
     updates.sofa_type = String(fields.sofa_type).toUpperCase();
+  if (fields.variant_id !== undefined) {
+    const variantId = Number(fields.variant_id);
+    if (!Number.isSafeInteger(variantId) || variantId < 1)
+      return res.status(400).json({ success: false, message: "Select a valid sofa variant" });
+    updates.variant_id = variantId;
+  }
+  if (fields.size_id !== undefined) {
+    const sizeId = Number(fields.size_id);
+    if (!Number.isSafeInteger(sizeId) || sizeId < 1)
+      return res.status(400).json({ success: false, message: "Select a valid sofa size" });
+    updates.size_id = sizeId;
+  }
   if (fields.starting_price !== undefined)
     updates.starting_price = Number(fields.starting_price);
   if (fields.stock_status !== undefined)
@@ -598,6 +650,22 @@ exports.update = async (req, res) => {
         .json({ success: false, message: "Sofa model not found" });
     }
     await validateColorIds(colorIds, transaction);
+    if (updates.variant_id !== undefined) {
+      const variant = await Variant.findOne({
+        where: { id: updates.variant_id, product_type: "SOFA", is_active: true },
+        attributes: ["id"],
+        transaction,
+      });
+      if (!variant) throw Object.assign(new Error("Select an active sofa variant"), { status: 400 });
+    }
+    if (updates.size_id !== undefined) {
+      const size = await Size.findOne({
+        where: { id: updates.size_id, product_type: "SOFA", is_active: true },
+        attributes: ["id"],
+        transaction,
+      });
+      if (!size) throw Object.assign(new Error("Select an active sofa size"), { status: 400 });
+    }
     if (updates.name && updates.name !== sofa.name) {
       const baseSlug = slugify(updates.name);
       let slug = baseSlug;

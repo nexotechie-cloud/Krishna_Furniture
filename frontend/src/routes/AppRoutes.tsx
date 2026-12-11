@@ -40,6 +40,7 @@ const AdminReviewsPage = lazy(() => import('../pages/admin/Reviews'));
 const AdminProductReviewsPage = lazy(() => import('../pages/admin/Reviews/ProductReviews'));
 const EmployeeSalaryPage = lazy(() => import('../pages/admin/EmployeeSalary'));
 const EmployeeSalaryDetailsPage = lazy(() => import('../pages/admin/EmployeeSalaryDetails'));
+const AddEmployeePage = lazy(() => import('../pages/admin/AddEmployee'));
 
 // Permission Wrapper
 const allow = (permission: string, element: ReactElement) => (
@@ -147,7 +148,7 @@ const AppRoutes = () => (
         />
 
       </Route>
-
+x
       {/* ================= ADMIN LOGIN ================= */}
 
       <Route
@@ -265,6 +266,8 @@ const AppRoutes = () => (
           path="employee-salary-details"
           element={allow('pages.employeeSalary', <EmployeeSalaryDetailsPage />)}
         />
+        <Route path="add-employee" 
+          element={allow('pages.employeeSalary', <AddEmployeePage />} />
 
       </Route>
 

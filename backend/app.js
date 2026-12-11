@@ -53,6 +53,15 @@ app.use(
     maxAge: "1d",
   }),
 );
+app.use(
+  "/uploads/employees/images",
+  express.static(path.join(__dirname, "uploads", "employees", "images"), {
+    fallthrough: false,
+    dotfiles: "deny",
+    index: false,
+    maxAge: "1d",
+  }),
+);
 
 
 app.use('/api/enquiries', require('./routes/enquiryRoutes'));

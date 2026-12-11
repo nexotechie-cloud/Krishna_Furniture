@@ -9,7 +9,7 @@ module.exports = (sequelize, DataTypes, Sequelize) => {
     "order_id": { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     "sofa_model_id": { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     "mattress_id": { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
-    "rating": { type: DataTypes.TINYINT.UNSIGNED, allowNull: false },
+    "rating": { type: DataTypes.DECIMAL(2, 1), allowNull: false },
     "comment": { type: DataTypes.TEXT, allowNull: true },
     "status": { type: DataTypes.ENUM("PENDING", "PUBLISHED", "HIDDEN"), allowNull: false, defaultValue: "PUBLISHED" },
     "reply_text": { type: DataTypes.TEXT, allowNull: true },
