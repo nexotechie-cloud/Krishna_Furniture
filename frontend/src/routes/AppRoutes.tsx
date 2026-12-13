@@ -267,7 +267,7 @@ x
           element={allow('pages.employeeSalary', <EmployeeSalaryDetailsPage />)}
         />
         <Route path="add-employee" 
-          element={allow('pages.employeeSalary', <AddEmployeePage />} />
+          element={allow('pages.employeeSalary', <AddEmployeePage />)} />
 
       </Route>
 
