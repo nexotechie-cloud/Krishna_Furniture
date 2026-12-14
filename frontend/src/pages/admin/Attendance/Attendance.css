@@ -1,0 +1,555 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap");
+
+/* Attendance screen — visual design taken from the approved HRMS prototype (HRMS.zip src/index.css).
+   Everything is scoped to .hrms-att so the Krishna admin shell and global styles are untouched. */
+.hrms-att {
+  --forest: #173d30;
+  --forest-dark: #102f25;
+  --forest-mid: #315c4a;
+  --sage: #e8eee9;
+  --sage-soft: #f3f6f3;
+  --sand: #e5d8c6;
+  --cream: #fbfaf7;
+  --white: #ffffff;
+  --ink: #18211d;
+  --muted: #68716c;
+  --line: #dfe4df;
+  --amber: #a76b20;
+  --amber-bg: #fbf0dc;
+  --red: #a8463a;
+  --shadow: 0 18px 60px rgba(20, 49, 39, 0.09);
+  --radius: 16px;
+  width: 100%;
+  max-width: 1500px;
+  min-width: 0;
+  margin: 0 auto;
+  font-family: "DM Sans", sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+.hrms-att *,
+.hrms-att *::before,
+.hrms-att *::after {
+  box-sizing: border-box;
+}
+.hrms-att button,
+.hrms-att input,
+.hrms-att select {
+  font: inherit;
+}
+.hrms-att button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.hrms-att h1,
+.hrms-att h2,
+.hrms-att h3,
+.hrms-att h4 {
+  margin: 0;
+  font-family: "Manrope", sans-serif;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+.hrms-att h1 {
+  font-size: 2rem;
+  line-height: 1.02;
+  font-weight: 600;
+}
+.hrms-att h2 {
+  font-size: 1.8rem;
+  line-height: 1.08;
+  font-weight: 500;
+}
+.hrms-att h4 {
+  font-size: 0.96rem;
+  font-weight: 650;
+}
+.hrms-att p {
+  color: var(--muted);
+  line-height: 1.65;
+  margin: 0.5rem 0;
+}
+.hrms-att .icon {
+  flex: 0 0 auto;
+}
+
+.hrms-att .eyebrow {
+  color: var(--forest-mid);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.19em;
+  margin: 0 0 14px;
+}
+.hrms-att .page-title {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 30px;
+  margin-bottom: 28px;
+}
+.hrms-att .page-title > div > p:not(.eyebrow) {
+  max-width: 590px;
+  margin-top: 12px;
+  font-size: 0.75rem;
+}
+
+/* buttons */
+.hrms-att .btn {
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  transition: 0.2s ease;
+  white-space: nowrap;
+}
+.hrms-att .btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.hrms-att .btn-primary {
+  background: var(--forest);
+  color: white;
+  box-shadow: 0 8px 20px rgba(23, 61, 48, 0.16);
+}
+.hrms-att .btn-primary:hover {
+  background: var(--forest-dark);
+}
+.hrms-att .btn-secondary {
+  background: var(--white);
+  color: var(--forest);
+  border: 1px solid var(--line);
+}
+.hrms-att .btn-secondary:hover {
+  border-color: var(--forest-mid);
+}
+.hrms-att .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* cards, badges */
+.hrms-att .card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.hrms-att > .card {
+  padding: 22px;
+}
+.hrms-att .badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 30px;
+  padding: 5px 9px;
+  font-size: 0.65rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.hrms-att .badge-green {
+  background: var(--sage);
+  color: var(--forest);
+}
+.hrms-att .badge-amber {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+.hrms-att .badge-gray {
+  background: #edf0ed;
+  color: #5d6761;
+}
+.hrms-att .badge-red {
+  background: #f8e4e0;
+  color: var(--red);
+}
+.hrms-att .badge-blue {
+  background: #e6eff5;
+  color: #315f78;
+}
+.hrms-att .badge-teal {
+  background: #dcf1ee;
+  color: #1d6b63;
+}
+
+/* fields */
+.hrms-att .field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #47524c;
+}
+.hrms-att .field input,
+.hrms-att .field select {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 7px;
+  min-height: 45px;
+  padding: 0 12px;
+  outline: none;
+  color: var(--ink);
+}
+.hrms-att .field input:focus,
+.hrms-att .field select:focus {
+  border-color: var(--forest-mid);
+  box-shadow: 0 0 0 3px var(--sage);
+}
+.hrms-att .field select:disabled {
+  background: #f4f5f4;
+  color: #9ba19d;
+  cursor: not-allowed;
+}
+.hrms-att .error {
+  color: var(--red);
+  font-size: 0.64rem;
+  font-weight: 500;
+}
+
+/* filter card */
+.hrms-att .attendance-filter-card,
+.hrms-att .bulk-mark-card {
+  margin-bottom: 16px;
+}
+.hrms-att .filter-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--line);
+}
+.hrms-att .filter-heading > div {
+  display: grid;
+  gap: 4px;
+}
+.hrms-att .filter-heading span {
+  color: var(--muted);
+  font-size: 0.64rem;
+}
+.hrms-att .attendance-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(145px, 1fr));
+  gap: 13px;
+  margin-top: 18px;
+}
+.hrms-att .filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 17px;
+}
+
+/* bulk marking (same tokens as the filter card) */
+.hrms-att .bulk-mark-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(145px, 1fr)) minmax(230px, 1.5fr) auto;
+  align-items: end;
+  gap: 13px;
+  margin-top: 18px;
+}
+.hrms-att .bulk-preview {
+  min-height: 45px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 7px;
+  background: var(--sage-soft);
+  color: var(--forest);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.hrms-att .bulk-error {
+  display: block;
+  margin-top: 12px;
+}
+
+/* table card */
+.hrms-att .hrms-table-card {
+  overflow: hidden;
+}
+.hrms-att .table-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding-bottom: 15px;
+}
+.hrms-att .table-caption > div {
+  display: grid;
+  gap: 3px;
+}
+.hrms-att .table-caption span {
+  color: var(--muted);
+  font-size: 0.63rem;
+}
+.hrms-att .table-wrap {
+  overflow-x: auto;
+}
+.hrms-att table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.68rem;
+}
+.hrms-att th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 500;
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.hrms-att td {
+  padding: 14px 8px;
+  border-bottom: 1px solid #edf0ed;
+  white-space: nowrap;
+}
+.hrms-att tr:last-child td {
+  border: 0;
+}
+.hrms-att .attendance-card th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+}
+.hrms-att .attendance-grid-table table {
+  min-width: 1280px;
+}
+.hrms-att .attendance-grid-table td {
+  padding: 10px 8px;
+}
+.hrms-att input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--forest);
+}
+.hrms-att tr.is-selected td {
+  background: var(--sage-soft);
+}
+.hrms-att tr.has-error td {
+  border-bottom-color: transparent;
+}
+.hrms-att .att-error-row td {
+  padding: 0 8px 10px 40px;
+  white-space: normal;
+  background: transparent;
+}
+.hrms-att .att-time-input {
+  width: 112px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 8px;
+  background: white;
+  color: var(--ink);
+  font-size: 0.68rem;
+  outline: none;
+}
+.hrms-att .att-time-input:focus {
+  border-color: var(--forest-mid);
+  box-shadow: 0 0 0 3px var(--sage);
+}
+.hrms-att .att-time-input.has-error {
+  border-color: var(--red);
+}
+.hrms-att .att-time-input:disabled {
+  background: #f4f5f4;
+  color: #9ba19d;
+  cursor: default;
+}
+
+.hrms-att .hrms-empty {
+  padding: 55px 20px;
+  display: grid;
+  place-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.hrms-att .hrms-empty strong {
+  color: var(--ink);
+}
+.hrms-att .hrms-empty span {
+  font-size: 0.7rem;
+}
+.hrms-att .att-error-state strong {
+  color: var(--red);
+}
+.hrms-att .loading-state {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.hrms-att .loading-state i {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--sage);
+  border-top-color: var(--forest);
+  border-radius: 50%;
+  animation: att-spin 0.8s linear infinite;
+}
+@keyframes att-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.hrms-att .pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 17px;
+  color: var(--muted);
+  font-size: 0.65rem;
+}
+.hrms-att .pagination > div {
+  display: flex;
+  gap: 7px;
+}
+.hrms-att .pagination .btn {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.65rem;
+}
+
+/* scheduler modal */
+.hrms-att .modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(8, 25, 19, 0.58);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.hrms-att .modal {
+  width: min(620px, 100%);
+  padding: 30px;
+  position: relative;
+  box-shadow: var(--shadow);
+}
+.hrms-att .modal-close {
+  position: absolute;
+  right: 20px;
+  top: 20px;
+}
+.hrms-att .hrms-modal {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+.hrms-att .scheduler-modal > p:not(.eyebrow) {
+  font-size: 0.74rem;
+}
+.hrms-att .scheduler-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 13px;
+  margin-top: 20px;
+}
+.hrms-att .scheduler-grid.run-now {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.hrms-att .switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 45px;
+  font-weight: 500;
+}
+.hrms-att .switch-row em {
+  font-style: normal;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.hrms-att .switch {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 42px;
+  height: 24px;
+  border-radius: 24px;
+  background: #cdd5cf;
+  position: relative;
+  cursor: pointer;
+  transition: 0.2s;
+  flex: 0 0 auto;
+}
+.hrms-att .switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  transition: 0.2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.hrms-att .switch:checked {
+  background: var(--forest);
+}
+.hrms-att .switch:checked::after {
+  left: 21px;
+}
+.hrms-att .scheduler-log-title {
+  margin: 26px 0 8px;
+}
+.hrms-att .scheduler-log table {
+  min-width: 460px;
+}
+
+@media (max-width: 1100px) {
+  .hrms-att .attendance-filter-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .hrms-att .bulk-mark-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .hrms-att .bulk-preview-field {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 800px) {
+  .hrms-att .page-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .hrms-att .attendance-filter-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hrms-att .bulk-mark-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hrms-att .bulk-preview-field {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 560px) {
+  .hrms-att .attendance-filter-grid,
+  .hrms-att .bulk-mark-grid,
+  .hrms-att .scheduler-grid {
+    grid-template-columns: 1fr;
+  }
+  .hrms-att .bulk-preview-field {
+    grid-column: auto;
+  }
+  .hrms-att .filter-heading,
+  .hrms-att .pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .hrms-att .modal {
+    padding: 22px;
+  }
+}

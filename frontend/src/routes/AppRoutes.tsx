@@ -1,26 +1,26 @@
-import { lazy, Suspense } from 'react';
-import type { ReactElement } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense } from "react";
+import type { ReactElement } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 
-import AdminLayout from '../layouts/AdminLayout';
-import CustomerLayout from '../pages/customer/layout/CustomerLayout';
+import AdminLayout from "../layouts/AdminLayout";
+import CustomerLayout from "../pages/customer/layout/CustomerLayout";
 
-import UserMasterPage from '../pages/admin/UserMaster';
-import Login from '../pages/customer/Login';
-import Register from '../pages/customer/Register';
-import CustomerPlaceholder from '../pages/customer/Placeholder';
-import AdminLogin from '../pages/admin/Login';
-import Dashboard from '../pages/admin/Dashboard';
-import Home from '../pages/customer/Home';
-import Products from '../pages/customer/Products';
-import Orders from '../pages/customer/Orders';
+import UserMasterPage from "../pages/admin/UserMaster";
+import Login from "../pages/customer/Login";
+import Register from "../pages/customer/Register";
+import CustomerPlaceholder from "../pages/customer/Placeholder";
+import AdminLogin from "../pages/admin/Login";
+import Dashboard from "../pages/admin/Dashboard";
+import Home from "../pages/customer/Home";
+import Products from "../pages/customer/Products";
+import Orders from "../pages/customer/Orders";
 
 import {
   AdminRoute,
   CustomerRoute,
   RequirePermission,
-} from '../auth/RouteGuards';
-import { isAdminLoginBypassed } from '../auth/adminBypass';
+} from "../auth/RouteGuards";
+import { isAdminLoginBypassed } from "../auth/adminBypass";
 
 // Lazy-loaded Admin Pages
 const AdminSofasPage = lazy(() => import('../pages/admin/SofaManagement'));
@@ -41,12 +41,10 @@ const AdminProductReviewsPage = lazy(() => import('../pages/admin/Reviews/Produc
 const EmployeeSalaryPage = lazy(() => import('../pages/admin/EmployeeSalary'));
 const EmployeeSalaryDetailsPage = lazy(() => import('../pages/admin/EmployeeSalaryDetails'));
 const AddEmployeePage = lazy(() => import('../pages/admin/AddEmployee'));
-
+const AttendancePage = lazy(() => import("../pages/admin/Attendance"));
 // Permission Wrapper
 const allow = (permission: string, element: ReactElement) => (
-  <RequirePermission permission={permission}>
-    {element}
-  </RequirePermission>
+  <RequirePermission permission={permission}>{element}</RequirePermission>
 );
 
 // Customer Account Page Wrapper
@@ -58,26 +56,17 @@ const accountPage = (title: string) => (
 
 const AppRoutes = () => (
   <Suspense
-    fallback={
-      <div style={{ padding: '24px', color: '#666' }}>
-        Loading…
-      </div>
-    }
+    fallback={<div style={{ padding: "24px", color: "#666" }}>Loading…</div>}
   >
     <Routes>
-
       {/* ================= CUSTOMER ROUTES ================= */}
 
       <Route element={<CustomerLayout />}>
-
         <Route path="/" element={<Home />} />
 
         <Route path="/sofas" element={<Products />} />
 
-        <Route
-          path="/products"
-          element={<Navigate to="/sofas" replace />}
-        />
+        <Route path="/products" element={<Navigate to="/sofas" replace />} />
 
         <Route path="/products/:type/:id" element={<Products />} />
 
@@ -90,9 +79,9 @@ const AppRoutes = () => (
 
         <Route path="/register" element={<Register />} />
 
-        <Route path="/account" element={accountPage('My account')} />
+        <Route path="/account" element={accountPage("My account")} />
 
-        <Route path="/account/profile" element={accountPage('Profile')} />
+        <Route path="/account/profile" element={accountPage("Profile")} />
 
         <Route
           path="/account/orders"
@@ -105,13 +94,10 @@ const AppRoutes = () => (
 
         <Route
           path="/account/enquiries"
-          element={accountPage('My enquiries')}
+          element={accountPage("My enquiries")}
         />
 
-        <Route
-          path="/account/reviews"
-          element={accountPage('My reviews')}
-        />
+        <Route path="/account/reviews" element={accountPage("My reviews")} />
 
         <Route
           path="/orders"
@@ -128,32 +114,30 @@ const AppRoutes = () => (
           element={<Navigate to="/register" replace />}
         />
 
-        <Route
-          path="/customer/*"
-          element={<CustomerPlaceholder />}
-        />
+        <Route path="/customer/*" element={<CustomerPlaceholder />} />
 
         <Route
           path="/customize"
-          element={
-            <CustomerPlaceholder title="Customize your furniture" />
-          }
+          element={<CustomerPlaceholder title="Customize your furniture" />}
         />
 
         <Route
           path="/custom-enquiry"
-          element={
-            <CustomerPlaceholder title="Custom design enquiry" />
-          }
+          element={<CustomerPlaceholder title="Custom design enquiry" />}
         />
-
       </Route>
 x
       {/* ================= ADMIN LOGIN ================= */}
 
       <Route
         path="/admin/login"
-        element={isAdminLoginBypassed ? <Navigate to="/admin/dashboard" replace /> : <AdminLogin />}
+        element={
+          isAdminLoginBypassed ? (
+            <Navigate to="/admin/dashboard" replace />
+          ) : (
+            <AdminLogin />
+          )
+        }
       />
 
       {/* ================= PROTECTED ADMIN ROUTES ================= */}
@@ -166,109 +150,109 @@ x
           </AdminRoute>
         }
       >
-
-        <Route
-          index
-          element={<Navigate to="dashboard" replace />}
-        />
+        <Route index element={<Navigate to="dashboard" replace />} />
 
         <Route
           path="dashboard"
-          element={allow('dashboard.view', <Dashboard />)}
+          element={allow("dashboard.view", <Dashboard />)}
         />
 
         <Route
           path="sofas"
-          element={allow('pages.sofas', <AdminSofasPage />)}
+          element={allow("pages.sofas", <AdminSofasPage />)}
         />
 
         <Route
           path="mattresses"
-          element={allow('pages.mattresses', <AdminMattressesPage />)}
+          element={allow("pages.mattresses", <AdminMattressesPage />)}
         />
 
         <Route
           path="pricing"
-          element={allow('pages.pricing', <AdminPricingPage />)}
+          element={allow("pages.pricing", <AdminPricingPage />)}
         />
 
         <Route
           path="colors"
-          element={allow('pages.colors', <AdminColorsPage />)}
+          element={allow("pages.colors", <AdminColorsPage />)}
         />
 
         <Route
           path="variants"
-          element={allow('pages.variants', <AdminVariantsPage />)}
+          element={allow("pages.variants", <AdminVariantsPage />)}
         />
 
         <Route
           path="qualities"
-          element={allow('pages.qualities', <AdminQualitiesPage />)}
+          element={allow("pages.qualities", <AdminQualitiesPage />)}
         />
 
         <Route
           path="sizes"
-          element={allow('pages.sizes', <AdminSizesPage />)}
+          element={allow("pages.sizes", <AdminSizesPage />)}
         />
 
         <Route
           path="users"
-          element={allow('pages.users', <UserMasterPage />)}
+          element={allow("pages.users", <UserMasterPage />)}
         />
 
         <Route
           path="roles"
-          element={allow('pages.roles', <AdminRolesPage />)}
+          element={allow("pages.roles", <AdminRolesPage />)}
         />
 
         <Route
           path="orders"
-          element={allow('pages.orders', <AdminOrdersPage />)}
+          element={allow("pages.orders", <AdminOrdersPage />)}
         />
 
         <Route
           path="production"
-          element={allow('pages.production', <AdminProductionPage />)}
+          element={allow("pages.production", <AdminProductionPage />)}
         />
 
         <Route
           path="enquiries"
-          element={allow('pages.enquiries', <AdminEnquiriesPage />)}
+          element={allow("pages.enquiries", <AdminEnquiriesPage />)}
         />
 
         <Route
           path="customers"
-          element={allow('pages.customers', <AdminCustomersPage />)}
+          element={allow("pages.customers", <AdminCustomersPage />)}
         />
 
         <Route
           path="customers/:id/activity"
-          element={allow('pages.customers', <AdminCustomerActivityPage />)}
+          element={allow("pages.customers", <AdminCustomerActivityPage />)}
         />
 
         <Route
           path="reviews"
-          element={allow('pages.reviews', <AdminReviewsPage />)}
+          element={allow("pages.reviews", <AdminReviewsPage />)}
         />
 
         <Route
           path="reviews/:type/:id"
-          element={allow('pages.reviews', <AdminProductReviewsPage />)}
+          element={allow("pages.reviews", <AdminProductReviewsPage />)}
         />
 
         <Route
           path="employee-salary"
-          element={allow('pages.employeeSalary', <EmployeeSalaryPage />)}
+          element={allow("pages.employeeSalary", <EmployeeSalaryPage />)}
         />
 
         <Route
           path="employee-salary-details"
-          element={allow('pages.employeeSalary', <EmployeeSalaryDetailsPage />)}
+          element={allow("pages.employeeSalary", <EmployeeSalaryDetailsPage />)}
         />
         <Route path="add-employee" 
           element={allow('pages.employeeSalary', <AddEmployeePage />)} />
 
+        <Route
+          path="attendance"
+          element={allow("pages.attendance", <AttendancePage />)}
+        />
       </Route>
 
       {/* ================= FALLBACK ROUTES ================= */}
@@ -278,11 +262,7 @@ x
         element={<Navigate to="/admin/dashboard" replace />}
       />
 
-      <Route
-        path="*"
-        element={<Navigate to="/" replace />}
-      />
-
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   </Suspense>
 );

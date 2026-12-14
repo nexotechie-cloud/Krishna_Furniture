@@ -71,6 +71,7 @@ app.use('/api/customer-activity', require('./routes/customerActivityRoutes'));
 app.use('/api/sofas', require('./routes/sofaRoutes'));
 app.use('/api/orders', require('./routes/orderRoutes'));
 app.use('/api/hr', require('./routes/hrRoutes'));
+app.use('/api/attendance', require('./routes/attendanceRoutes'));
 const userRoutes = require("./routes/userRoutes");
 app.use("/api/users", userRoutes);
 
