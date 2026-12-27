@@ -1,5 +1,5 @@
 import api from "../../../../api/axios";
-export type ProductType = "SOFA" | "MATTRESS";
+export type ProductType = "MATTRESS";
 export interface VariantRecord {
   id: number;
   product_type: ProductType;

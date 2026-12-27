@@ -6,7 +6,6 @@ import Dropdown from "../../../components/common/Dropdown";
 import ActionIcons from "../../../components/common/ActionIcons";
 import { useToast } from "../../../components/common/Toast";
 import { useSizes, type MasterStatus } from "./hooks/useSizes";
-import ProductTypeBadge from "../../../components/common/ProductTypeBadge";
 import type {
   ProductType,
   SizePayload,
@@ -16,22 +15,14 @@ import "../ColorMaster/ColorMaster.css";
 import "./SizeMaster.css";
 
 type DialogMode = "add" | "edit" | "view" | null;
-type TypeFilter = ProductType | "ALL";
 
 const STATUS_OPTIONS: { value: MasterStatus; label: string }[] = [
   { value: "all", label: "All" },
   { value: "active", label: "Active" },
   { value: "inactive", label: "Inactive" },
 ];
-const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
-  { value: "ALL", label: "All" },
-  { value: "SOFA", label: "Sofa" },
-  { value: "MATTRESS", label: "Mattress" },
-];
-const TYPE_LABEL: Record<ProductType, string> = {
-  SOFA: "Sofa",
-  MATTRESS: "Mattress",
-};
+
+
 
 const getErrorMessage = (error: unknown) => {
   const candidate = error as {
@@ -60,7 +51,7 @@ const formatDate = (value?: string) => {
 const emptyForm = {
   name: "",
   dimensions: "",
-  product_type: "SOFA" as ProductType,
+  product_type: "MATTRESS" as ProductType,
   is_active: true,
 };
 
@@ -68,7 +59,6 @@ const SizeMaster = () => {
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<MasterStatus>("all");
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
   const {
     records,
     loading,
@@ -78,7 +68,7 @@ const SizeMaster = () => {
     update,
     setStatusForSize,
     deleteSize,
-  } = useSizes(search, status, typeFilter);
+  } = useSizes(search, status);
 
   const [dialog, setDialog] = useState<DialogMode>(null);
   const [selected, setSelected] = useState<SizeRecord | null>(null);
@@ -97,7 +87,7 @@ const SizeMaster = () => {
         ? {
             name: record.name,
             dimensions: record.dimensions || "",
-            product_type: record.product_type,
+            product_type: "MATTRESS" as ProductType,
             is_active: record.is_active,
           }
         : emptyForm,
@@ -220,13 +210,13 @@ const SizeMaster = () => {
           </label>
           <div className="cm-filters">
             <div className="cm-status-filter">
-              <span>Product type</span>
-              <Dropdown
+              {/* <span>Product type</span> */}
+              {/* <Dropdown
                 value={typeFilter}
                 onChange={setTypeFilter}
                 options={TYPE_OPTIONS}
                 ariaLabel="Filter sizes by product type"
-              />
+              /> */}
             </div>
             <div className="cm-status-filter">
               <span>Status</span>
@@ -255,7 +245,7 @@ const SizeMaster = () => {
                 <tr>
                   <th>Size name</th>
                   <th>Dimensions</th>
-                  <th>Product type</th>
+                  {/* <th>Product type</th> */}
                   <th>Status</th>
                   <th>Last updated</th>
                   <th>Actions</th>
@@ -284,9 +274,9 @@ const SizeMaster = () => {
                       <td data-label="Dimensions" className="cm-wrap">
                         {row.dimensions || "-"}
                       </td>
-                        <td data-label="Product type">
-                          <ProductTypeBadge type={row.product_type} />
-                        </td>
+                      {/* <td data-label="Product type">
+                        <ProductTypeBadge type={row.product_type} />
+                      </td> */}
                       <td data-label="Status">
                         <span
                           className={`cm-status-pill ${row.is_active ? "is-active" : "is-inactive"}`}
@@ -360,10 +350,10 @@ const SizeMaster = () => {
                 <dt>Dimensions</dt>
                 <dd>{selected.dimensions || "-"}</dd>
               </div>
-              <div>
+              {/* <div>
                 <dt>Product type</dt>
                 <dd>{TYPE_LABEL[selected.product_type]}</dd>
-              </div>
+              </div> */}
               <div>
                 <dt>Status</dt>
                 <dd>{selected.is_active ? "Active" : "Inactive"}</dd>
@@ -408,11 +398,13 @@ const SizeMaster = () => {
                 onChange={(event) =>
                   setForm({ ...form, dimensions: event.target.value })
                 }
-                placeholder="e.g. 72 x 78 in"
+                placeholder="(Optional)"
                 disabled={saving}
               />
               <small>Optional. Up to 60 characters.</small>
             </label>
+            
+            {/* 
             <div className="cm-field">
               <span>
                 Product type <i>*</i>
@@ -420,23 +412,29 @@ const SizeMaster = () => {
               <div
                 className="cm-segmented"
                 role="radiogroup"
-                aria-label="Product type"
+                
               >
-                {(["SOFA", "MATTRESS"] as ProductType[]).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    role="radio"
-                    aria-checked={form.product_type === type}
-                    className={`cm-segment${form.product_type === type ? " is-selected" : ""}`}
-                    onClick={() => setForm({ ...form, product_type: type })}
-                    disabled={saving}
-                  >
-                    {TYPE_LABEL[type]}
-                  </button>
-                ))}
+                {(["MATTRESS"] as ProductType[]).map((type) => {
+                  if (form.product_type !== type) {
+                    queueMicrotask(() =>
+                      setForm((prev) => ({ ...prev, product_type: type })),
+                    );
+                  }
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      role="radio"
+                      aria-checked={true}
+                      className="cm-segment is-selected"
+                      disabled
+                    >
+                      {TYPE_LABEL[type]}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            </div>  */}
             <label className="cm-checkbox">
               <input
                 type="checkbox"

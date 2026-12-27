@@ -49,7 +49,24 @@ module.exports = (sequelize, DataTypes, Sequelize) => {
         defaultValue: "ACTIVE",
       },
       image_file_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+
       image_url: { type: DataTypes.STRING(500), allowNull: true },
+      images: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        get() {
+          const v = this.getDataValue("images");
+          return typeof v === "string" ? JSON.parse(v) : v || [];
+        },
+      },
+      color_variants: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        get() {
+          const v = this.getDataValue("color_variants");
+          return typeof v === "string" ? JSON.parse(v) : v || [];
+        },
+      },
       created_by: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       created_at: {
         type: DataTypes.DATE,

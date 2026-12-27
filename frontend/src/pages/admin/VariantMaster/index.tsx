@@ -7,7 +7,6 @@ import ActionIcons from "../../../components/common/ActionIcons";
 import { useToast } from "../../../components/common/Toast";
 import { useVariants } from "./hooks/useVariants";
 import type { MasterStatus } from "../SizeMaster/hooks/useSizes";
-import ProductTypeBadge from "../../../components/common/ProductTypeBadge";
 import type {
   ProductType,
   VariantPayload,
@@ -17,22 +16,13 @@ import "../ColorMaster/ColorMaster.css";
 import "./VariantMaster.css";
 
 type DialogMode = "add" | "edit" | "view" | null;
-type TypeFilter = ProductType | "ALL";
 
 const STATUS_OPTIONS: { value: MasterStatus; label: string }[] = [
   { value: "all", label: "All" },
   { value: "active", label: "Active" },
   { value: "inactive", label: "Inactive" },
 ];
-const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
-  { value: "ALL", label: "All" },
-  { value: "SOFA", label: "Sofa" },
-  { value: "MATTRESS", label: "Mattress" },
-];
-const TYPE_LABEL: Record<ProductType, string> = {
-  SOFA: "Sofa",
-  MATTRESS: "Mattress",
-};
+
 
 const getErrorMessage = (error: unknown) => {
   const candidate = error as {
@@ -60,7 +50,7 @@ const formatDate = (value?: string) => {
 
 const emptyForm = {
   name: "",
-  product_type: "SOFA" as ProductType,
+  product_type: "MATTRESS" as ProductType,
   is_active: true,
 };
 
@@ -68,7 +58,6 @@ const VariantMaster = () => {
   const toast = useToast();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<MasterStatus>("all");
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
   const {
     records,
     loading,
@@ -78,7 +67,7 @@ const VariantMaster = () => {
     update,
     setStatusForVariant,
     deleteVariant,
-  } = useVariants(search, status, typeFilter);
+  } = useVariants(search, status);
 
   const [dialog, setDialog] = useState<DialogMode>(null);
   const [selected, setSelected] = useState<VariantRecord | null>(null);
@@ -101,7 +90,7 @@ const VariantMaster = () => {
       record
         ? {
             name: record.name,
-            product_type: record.product_type,
+            product_type: "MATTRESS" as ProductType,
             is_active: record.is_active,
           }
         : emptyForm,
@@ -216,7 +205,9 @@ const VariantMaster = () => {
               aria-label="Search variants by name"
             />
           </label>
+
           <div className="cm-filters">
+            {/**
             <div className="cm-status-filter">
               <span>Product type</span>
               <Dropdown
@@ -225,7 +216,7 @@ const VariantMaster = () => {
                 options={TYPE_OPTIONS}
                 ariaLabel="Filter variants by product type"
               />
-            </div>
+            </div>  */}
             <div className="cm-status-filter">
               <span>Status</span>
               <Dropdown
@@ -252,7 +243,7 @@ const VariantMaster = () => {
               <thead>
                 <tr>
                   <th>Variant name</th>
-                  <th>Product type</th>
+                  {/* <th>Product type</th> */}
                   <th>Status</th>
                   <th>Last updated</th>
                   <th>Actions</th>
@@ -278,9 +269,9 @@ const VariantMaster = () => {
                       <td data-label="Size name">
                         <strong className="cm-color-name">{row.name}</strong>
                       </td>
-                      <td data-label="Product type">
+                      {/* <td data-label="Product type">
                         <ProductTypeBadge type={row.product_type} />
-                      </td>
+                      </td> */}
                       <td data-label="Status">
                         <span
                           className={`cm-status-pill ${row.is_active ? "is-active" : "is-inactive"}`}
@@ -350,12 +341,12 @@ const VariantMaster = () => {
                 <dt>Variant name</dt>
                 <dd>{selected.name}</dd>
               </div>
-              <div>
+              {/* <div>
                 <dt>Product type</dt>
                 <dd>
                   <ProductTypeBadge type={selected.product_type} />
                 </dd>
-              </div>
+              </div> */}
               <div>
                 <dt>Status</dt>
                 <dd>{selected.is_active ? "Active" : "Inactive"}</dd>
@@ -392,6 +383,7 @@ const VariantMaster = () => {
                 disabled={saving}
               />
             </label>
+            {/**
             <div className="cm-field">
               <span>
                 Product type <i>*</i>
@@ -401,21 +393,28 @@ const VariantMaster = () => {
                 role="radiogroup"
                 aria-label="Product type"
               >
-                {(["SOFA", "MATTRESS"] as ProductType[]).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    role="radio"
-                    aria-checked={form.product_type === type}
-                    className={`cm-segment${form.product_type === type ? " is-selected" : ""}`}
-                    onClick={() => setForm({ ...form, product_type: type })}
-                    disabled={saving}
-                  >
-                    {TYPE_LABEL[type]}
-                  </button>
-                ))}
+                {(["MATTRESS"] as ProductType[]).map((type) => {
+                  if (form.product_type !== type) {
+                    queueMicrotask(() =>
+                      setForm((prev) => ({ ...prev, product_type: type })),
+                    );
+                  }
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      role="radio"
+                      aria-checked={true}
+                      className="cm-segment is-selected"
+                      disabled
+                    >
+                      {TYPE_LABEL[type]}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            </div>  */}
+
             <label className="cm-checkbox">
               <input
                 type="checkbox"

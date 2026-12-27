@@ -3,7 +3,6 @@ import {
   sizeService,
   type SizePayload,
   type SizeRecord,
-  type ProductType,
 } from "../services/sizeService";
 export type MasterStatus = "all" | "active" | "inactive";
 const messageOf = (e: unknown) => {
@@ -13,11 +12,7 @@ const messageOf = (e: unknown) => {
   };
   return x.response?.data?.message || x.message || "Unable to load sizes.";
 };
-export function useSizes(
-  search: string,
-  status: MasterStatus,
-  productType: ProductType | "ALL",
-) {
+export function useSizes(search: string, status: MasterStatus) {
   const [records, setRecords] = useState<SizeRecord[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
@@ -29,7 +24,6 @@ export function useSizes(
         await sizeService.list({
           search: search.trim() || undefined,
           status,
-          product_type: productType === "ALL" ? undefined : productType,
         }),
       );
     } catch (e) {
@@ -37,7 +31,7 @@ export function useSizes(
     } finally {
       setLoading(false);
     }
-  }, [search, status, productType]);
+  }, [search, status]);
   useEffect(() => {
     void refresh();
   }, [refresh]);

@@ -7,8 +7,16 @@ router.get("/next-product-code", controller.nextProductCode);
 router.post(
   "/upload-image",
   express.raw({
-    type: ["image/jpeg", "image/png", "image/gif", "image/webp"],
-    limit: "6mb",
+    type: [
+      "image/jpeg",
+      "image/png",
+      "image/gif",
+      "image/webp",
+      "video/mp4",
+      "video/webm",
+      "video/quicktime",
+    ],
+    limit: "51mb",
   }),
   controller.uploadImage,
 );

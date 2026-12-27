@@ -30,6 +30,18 @@ const IMAGE_TYPES = {
       b.subarray(0, 4).toString("ascii") === "RIFF" &&
       b.subarray(8, 12).toString("ascii") === "WEBP",
   },
+  "video/mp4": {
+    ext: ".mp4",
+    ok: (b) => b.subarray(4, 8).toString("ascii") === "ftyp",
+  },
+  "video/quicktime": {
+    ext: ".mov",
+    ok: (b) => b.subarray(4, 8).toString("ascii") === "ftyp",
+  },
+  "video/webm": {
+    ext: ".webm",
+    ok: (b) => b.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
+  },
 };
 const { Mattress, MattressCategory, Size, Variant, Color, File } = db;
 const includes = [
@@ -89,7 +101,7 @@ function validate(body, partial = false) {
     !body.category_name &&
     !body.category_id
   )
-    errors.push("category is required.");
+    errors.push("Thickness is required.");
   for (const field of required) {
     if (
       (!partial || Object.prototype.hasOwnProperty.call(body, field)) &&
@@ -130,7 +142,7 @@ function validate(body, partial = false) {
   return errors;
 }
 
-const FIXED_CATEGORIES = ["Latex", "Memory Foam", "Orthopedic", "Hybrid"];
+const FIXED_CATEGORIES = ["4", "5", "6", "12"];
 
 async function ensureFixedCategories(transaction) {
   const rows = [];
@@ -169,6 +181,51 @@ function slugify(value) {
     .replace(/^-|-$/g, "");
 }
 
+const cleanMedia = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((i) => String(i?.url || "").trim())
+    .filter((u) => u.startsWith("/uploads/") || /^https?:\/\//i.test(u))
+    .map((url) => ({ url }));
+
+async function cleanVariants(list, transaction) {
+  const out = [];
+  for (const v of Array.isArray(list) ? list : []) {
+    const color = await Color.findOne({
+      where: { id: v?.color_id ?? null, is_active: true },
+      transaction,
+    });
+    const price = Number(v?.price);
+    if (
+      !color ||
+      !Number.isFinite(price) ||
+      price < 0 ||
+      !["IN_STOCK", "LOW_STOCK", "OUT_OF_STOCK", "MADE_TO_ORDER"].includes(
+        v.stock_status,
+      )
+    )
+      return null;
+    out.push({
+      color_id: color.id,
+      price,
+      stock_status: v.stock_status,
+      images: cleanMedia(v.images),
+    });
+  }
+  return out;
+}
+
+async function withColors(row) {
+  const data = row.toJSON();
+  const ids = (data.color_variants || []).map((v) => v.color_id);
+  data.Colors = ids.length
+    ? await Color.findAll({
+        where: { id: ids },
+        attributes: ["id", "name", "hex_code"],
+      })
+    : [];
+  return data;
+}
+
 exports.list = async (req, res) => {
   try {
     const where = { deleted_at: null };
@@ -196,7 +253,10 @@ exports.list = async (req, res) => {
         ["id", "DESC"],
       ],
     });
-    return res.json({ success: true, data: rows });
+    return res.json({
+      success: true,
+      data: await Promise.all(rows.map(withColors)),
+    });
   } catch (error) {
     return fail(res, error);
   }
@@ -212,7 +272,7 @@ exports.getById = async (req, res) => {
       return res
         .status(404)
         .json({ success: false, message: "Mattress not found." });
-    return res.json({ success: true, data: row });
+    return res.json({ success: true, data: await withColors(row) });
   } catch (error) {
     return fail(res, error);
   }
@@ -266,6 +326,12 @@ exports.create = async (req, res) => {
       where: { id: body.variant_id, product_type: "MATTRESS", is_active: true },
       transaction,
     });
+    console.log({
+      categoryName,
+      category: !!category,
+      size: !!size,
+      variant: !!variant,
+    });
     if (!category || !size || !variant) {
       await transaction.rollback();
       return res.status(400).json({
@@ -281,6 +347,13 @@ exports.create = async (req, res) => {
     });
     const productCode = await nextProductCode(transaction);
     const slug = `${slugify(body.name)}-${Date.now().toString(36)}`;
+    const variants = await cleanVariants(body.color_variants, transaction);
+    if (!variants) {
+      await transaction.rollback();
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid color details." });
+    }
     const row = await Mattress.create(
       {
         product_code: productCode,
@@ -298,6 +371,8 @@ exports.create = async (req, res) => {
             : Number(body.warranty_months),
         status: body.status || "ACTIVE",
         image_url: body.image_url ? String(body.image_url).trim() : null,
+        images: cleanMedia(body.images),
+        color_variants: variants,
         meta_description: body.meta_description
           ? String(body.meta_description).trim().slice(0, 255)
           : null,
@@ -310,7 +385,7 @@ exports.create = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Mattress created successfully.",
-      data: saved,
+      data: await withColors(saved),
     });
   } catch (error) {
     if (!transaction.finished) await transaction.rollback();
@@ -402,6 +477,15 @@ exports.update = async (req, res) => {
         updates.color_id = null;
       }
     }
+    if ("images" in body) updates.images = cleanMedia(body.images);
+    if ("color_variants" in body) {
+      const variants = await cleanVariants(body.color_variants);
+      if (!variants)
+        return res
+          .status(400)
+          .json({ success: false, message: "Invalid color details." });
+      updates.color_variants = variants;
+    }
     await row.update(updates);
     const saved = await Mattress.findByPk(row.id, { include: includes });
     return res.json({
@@ -486,16 +570,17 @@ exports.uploadImage = async (req, res) => {
     const type = IMAGE_TYPES[mime];
     const buf = req.body;
     if (!type || !Buffer.isBuffer(buf) || !buf.length || !type.ok(buf))
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Upload a valid JPEG, PNG, GIF, or WebP image.",
-        });
-    if (buf.length > 5 * 1024 * 1024)
-      return res
-        .status(400)
-        .json({ success: false, message: "Image must be 5 MB or smaller." });
+      return res.status(400).json({
+        success: false,
+        message: "Upload a valid JPEG, PNG, GIF, or WebP image.",
+      });
+    const maxMb = mime.startsWith("video/") ? 50 : 5;
+    if (buf.length > maxMb * 1024 * 1024)
+      return res.status(400).json({
+        success: false,
+        message: `File must be ${maxMb} MB or smaller.`,
+      });
+
     await fs.mkdir(IMAGE_DIR, { recursive: true });
     const name = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${type.ext}`;
     await fs.writeFile(path.join(IMAGE_DIR, name), buf, { flag: "wx" });

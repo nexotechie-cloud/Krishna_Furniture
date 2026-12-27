@@ -3,7 +3,6 @@ import {
   variantService,
   type VariantPayload,
   type VariantRecord,
-  type ProductType,
 } from "../services/variantService";
 import type { MasterStatus } from "../../SizeMaster/hooks/useSizes";
 const messageOf = (e: unknown) => {
@@ -16,7 +15,6 @@ const messageOf = (e: unknown) => {
 export function useVariants(
   search: string,
   status: MasterStatus,
-  productType: ProductType | "ALL",
 ) {
   const [records, setRecords] = useState<VariantRecord[]>([]),
     [loading, setLoading] = useState(true),
@@ -28,16 +26,15 @@ export function useVariants(
       setRecords(
         await variantService.list({
           search: search.trim() || undefined,
-          status,
-          product_type: productType === "ALL" ? undefined : productType,
-        }),
+          status
+                }),
       );
     } catch (e) {
       setError(messageOf(e));
     } finally {
       setLoading(false);
     }
-  }, [search, status, productType]);
+  }, [search, status]);
   useEffect(() => {
     void refresh();
   }, [refresh]);

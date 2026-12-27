@@ -49,7 +49,7 @@ function validate(b, partial = false) {
   }
   if (!partial || "product_type" in b) {
     if (!validType(b.product_type))
-      errors.push("Product type must be SOFA or MATTRESS.");
+      errors.push("Product type must be MATTRESS.");
   }
   if ("is_active" in b && typeof b.is_active !== "boolean")
     errors.push("is_active must be a boolean.");
