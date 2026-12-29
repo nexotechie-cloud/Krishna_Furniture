@@ -3,8 +3,7 @@ import api from './axios';
 export type SofaPayload = {
   name: string;
   sofa_type: string;
-  variant_id: number;
-  size_id: number;
+  quality_id: number;
   starting_price: number | string;
   description: string;
   status: string;
@@ -15,8 +14,7 @@ export type SofaPayload = {
 
 export const getSofas = (params: { search?: string; status?: string } = {}) => api.get('/sofas', { params });
 export const getSofaColors = () => api.get('/sofas/colors');
-export const getSofaVariants = () => api.get('/variants', { params: { product_type: 'SOFA', status: 'active' } });
-export const getSofaSizes = () => api.get('/sizes', { params: { product_type: 'SOFA', status: 'active' } });
+export const getSofaQualities = () => api.get('/sofas/qualities', { params: { status: 'active' } });
 const createMultipart = (payload: SofaPayload, imageFiles: File[] = [], imageUrl = '', removeImageIds: number[] = []) => {
   const form = new FormData();
   Object.entries(payload).forEach(([key, value]) => {
