@@ -1,4 +1,2 @@
-/* Quality Master screen styles */
-.quality-master {
-  /* Reserved for the Quality Master screen */
-}
+.quality-master .cm-search > span { color: #718078; font-size: 22px; }
+.quality-master .cm-field input { width: 100%; box-sizing: border-box; }

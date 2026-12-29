@@ -26,6 +26,7 @@ module.exports = (sequelize, DataTypes, Sequelize) => {
         ),
         allowNull: false,
       },
+      quality_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       variant_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       size_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       description: { type: DataTypes.TEXT, allowNull: true },
