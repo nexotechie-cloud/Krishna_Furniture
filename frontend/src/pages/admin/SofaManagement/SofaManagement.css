@@ -24,3 +24,134 @@
 @media(max-width:900px){.sofa-grid.mm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.sofa-page-heading{align-items:flex-start}.sofa-controls{align-items:stretch;flex-wrap:wrap}.sofa-filters{flex:1;justify-content:flex-end;flex-wrap:wrap}.sofa-grid.mm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sofa-card .mm-card-image{height:160px}.sofa-form-grid{grid-template-columns:1fr;gap:13px}.sofa-form-grid>.sofa-description-field,.sofa-form-grid>.sofa-color-field,.sofa-form-grid>.sofa-image-field,.sofa-form-grid>.sofa-variant-editor{grid-column:1}.sofa-image-field{grid-template-columns:1fr}.sofa-variant-fields{grid-template-columns:1fr}.sofa-modal{padding:24px 20px}}
 @media(max-width:560px){.sofa-page-heading{flex-direction:column;align-items:stretch;gap:16px}.sofa-page-heading h1{font-size:28px}.sofa-add-button{width:100%;height:42px}.sofa-controls{flex-direction:column;gap:12px}.sofa-search{width:100%}.sofa-filters{display:grid;grid-template-columns:1fr;gap:10px}.sofa-status-filter{justify-content:space-between}.sofa-status-filter select,.sofa-status-filter .dd{flex:1;min-width:0}.sofa-grid.mm-grid{grid-template-columns:1fr;gap:12px}.sofa-card .mm-card-image{height:190px}.sofa-card .mm-card-content{padding:14px 16px 16px}.sofa-card h2{font-size:17px}.sofa-modal-backdrop{padding:10px;align-items:start}.sofa-modal{width:100%;max-height:calc(100dvh - 20px);padding:24px 16px;border-radius:13px}.sofa-modal h2{font-size:32px;letter-spacing:-1px}.sofa-form-grid{grid-template-columns:1fr}.sofa-form-actions{position:sticky;bottom:-16px;padding:10px 0 2px;background:#fff}.sofa-form-actions .sofa-save-button{min-width:0;flex:1}.sofa-image-field{padding:12px}.sofa-upload-preview{height:145px}.sofa-default-gallery,.sofa-variant-gallery{gap:6px}.sofa-variant-gallery>div,.sofa-default-gallery>div{width:58px;height:54px}}
+
+/* Match the mattress card grid and square media area. */
+.sofa-grid.mm-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 22px;
+}
+.sofa-card.mm-card { border-radius: 20px; }
+.sofa-card .mm-card-image {
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 19px 19px 0 0;
+  overflow: hidden;
+}
+.sofa-card .mm-card-image > img,
+.sofa-card .mm-card-image > video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sofa-card-thumbnails button video,
+.sofa-view-thumbnails button video,
+.sofa-variant-gallery video,
+.sofa-default-gallery video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sofa-card-thumbnails button video,
+.sofa-view-thumbnails button video { pointer-events: none; }
+.sofa-view-thumbnails button img { width: 100%; height: 100%; object-fit: cover; }
+.mm-dialog video.mm-view-image { width: 100%; max-height: 360px; }
+
+/* Sofa dialogs follow the mattress form layout. */
+.sofa-modal.mm-dialog {
+  width: min(640px, 100%);
+  padding: 30px;
+  border-radius: 16px;
+}
+.sofa-modal .sofa-modal-close { top: 15px; right: 17px; }
+.sofa-modal .sofa-modal-eyebrow { margin: 2px 0 16px; }
+.sofa-modal h2 {
+  margin: 0 0 20px;
+  font-size: 38px;
+  line-height: 1.05;
+  letter-spacing: -1.6px;
+  font-weight: 400;
+}
+.sofa-modal .sofa-form-grid { gap: 15px 16px; }
+.sofa-modal .sofa-form-grid > .sofa-color-field {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.sofa-modal .sofa-color-field legend {
+  padding: 0;
+  margin-bottom: 8px;
+  color: #4f5c55;
+  font-size: 10px;
+  font-weight: 600;
+}
+.sofa-modal .sofa-color-options { gap: 8px; }
+.sofa-modal .sofa-color-options > label {
+  min-height: 30px;
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.sofa-modal .sofa-variant-editor {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+}
+.sofa-modal .sofa-variant-editor > header { margin: 0; }
+.sofa-modal .sofa-variant-upload {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.sofa-modal .sofa-image-field {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+}
+.sofa-modal .sofa-default-upload-copy {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.sofa-modal .sofa-default-picker {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px dashed #b9c7bf;
+  border-radius: 8px;
+  background: #f2f5f2;
+  color: #173e32;
+  font-size: 11px;
+}
+.sofa-modal .sofa-image-inputs { width: 100%; }
+.sofa-modal .sofa-form-actions { margin-top: 18px; }
+.sofa-modal .sofa-form-actions .sofa-save-button,
+.sofa-modal .sofa-form-actions .sofa-cancel-button {
+  flex: 1;
+  min-width: 0;
+  max-width: 180px;
+  height: 44px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .sofa-modal.mm-dialog { padding: 24px 20px; }
+  .sofa-modal .sofa-form-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .sofa-modal.mm-dialog { padding: 24px 16px; }
+  .sofa-modal h2 { font-size: 32px; }
+}
