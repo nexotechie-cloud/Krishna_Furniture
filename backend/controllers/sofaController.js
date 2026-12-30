@@ -42,6 +42,13 @@ const imageTypes = {
   },
 };
 
+const mediaTypes = {
+  ...imageTypes,
+  "video/mp4": { extension: ".mp4", signature: data => data.subarray(4, 8).toString() === "ftyp" },
+  "video/quicktime": { extension: ".mov", signature: data => data.subarray(4, 8).toString() === "ftyp" },
+  "video/webm": { extension: ".webm", signature: data => data.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) },
+};
+
 const parseBody = (req) => {
   if (!Buffer.isBuffer(req.body)) return { fields: req.body || {}, file: null, colorFiles: [], defaultFiles: [] };
   const contentType = req.headers["content-type"] || "";
@@ -201,14 +208,14 @@ const saveImage = async (sofa, fields, uploadedFile, transaction) => {
     if (existingPrimary?.FileId?.storage_path === imageUrl) return null;
   }
   if (uploadedFile) {
-    const type = imageTypes[uploadedFile.mime];
+    const type = mediaTypes[uploadedFile.mime];
     if (!type || !type.signature(uploadedFile.buffer))
       throw Object.assign(
-        new Error("Upload a valid JPEG, PNG, GIF, or WebP image"),
+        new Error("Upload a valid JPEG, PNG, GIF, WebP, MP4, WebM, or MOV file"),
         { status: 400 },
       );
-    if (uploadedFile.buffer.length > 5 * 1024 * 1024)
-      throw Object.assign(new Error("Image must be 5 MB or smaller"), {
+    if (uploadedFile.buffer.length > (uploadedFile.mime.startsWith("video/") ? 50 : 5) * 1024 * 1024)
+      throw Object.assign(new Error("Images must be at most 5 MB and videos at most 50 MB"), {
         status: 413,
       });
   } else {
@@ -234,7 +241,7 @@ const saveImage = async (sofa, fields, uploadedFile, transaction) => {
   let checksum;
   let localPath = null;
   if (uploadedFile) {
-    const type = imageTypes[uploadedFile.mime];
+    const type = mediaTypes[uploadedFile.mime];
     storedName = `${crypto.randomUUID()}${type.extension}`;
     localPath = path.join(imageDirectory, storedName);
     await fs.mkdir(imageDirectory, { recursive: true });
@@ -301,9 +308,9 @@ const saveColorImages = async (sofa, colorFiles, colorIds, transaction) => {
   const paths = [];
   for (const [index, uploadedFile] of colorFiles.entries()) {
     if (uploadedFile.color_id !== null && !colorIds.includes(uploadedFile.color_id)) throw Object.assign(new Error("An image belongs to an unselected color"), { status: 400 });
-    const type = imageTypes[uploadedFile.mime];
-    if (!type || !type.signature(uploadedFile.buffer)) throw Object.assign(new Error("Upload a valid JPEG, PNG, GIF, or WebP image"), { status: 400 });
-    if (uploadedFile.buffer.length > 5 * 1024 * 1024) throw Object.assign(new Error("Each image must be 5 MB or smaller"), { status: 413 });
+    const type = mediaTypes[uploadedFile.mime];
+    if (!type || !type.signature(uploadedFile.buffer)) throw Object.assign(new Error("Upload a valid JPEG, PNG, GIF, WebP, MP4, WebM, or MOV file"), { status: 400 });
+    if (uploadedFile.buffer.length > (uploadedFile.mime.startsWith("video/") ? 50 : 5) * 1024 * 1024) throw Object.assign(new Error("Images must be at most 5 MB and videos at most 50 MB"), { status: 413 });
     const storedName = `${crypto.randomUUID()}${type.extension}`;
     const localPath = path.join(imageDirectory, storedName);
     await fs.mkdir(imageDirectory, { recursive: true });
@@ -377,7 +384,7 @@ const present = (sofa) => {
   result.size_id = result.size_id || result.SizeId?.id || null;
   const defaultImages = (result.Images || []).filter((image) => image.color_id == null);
   result.image_url = defaultImages.find((image) => image.is_primary)?.FileId?.storage_path || defaultImages[0]?.FileId?.storage_path || null;
-  result.default_images = defaultImages.map((image) => ({ id: image.id, url: image.FileId?.storage_path || null }));
+  result.default_images = defaultImages.map((image) => ({ id: image.id, url: image.FileId?.storage_path || null, mime_type: image.FileId?.mime_type || null }));
   result.color_variants = (result.Colors || []).map((color) => ({
     color_id: color.id,
     price: color.SofaColor?.price ?? result.starting_price,
@@ -516,8 +523,8 @@ exports.create = async (req, res) => {
       { transaction },
     );
     if (variants.length) await SofaColor.bulkCreate(variants.map((variant) => ({ sofa_model_id: sofa.id, ...variant })), { transaction });
-    localImagePath = await saveImage(sofa, fields, file, transaction);
-    colorImagePaths = await saveColorImages(sofa, [...defaultFiles.slice(1).map((uploaded) => ({ ...uploaded, color_id: null })), ...colorFiles], colorIds, transaction);
+    localImagePath = await saveImage(sofa, fields, null, transaction);
+    colorImagePaths = await saveColorImages(sofa, [...defaultFiles.map((uploaded) => ({ ...uploaded, color_id: null })), ...colorFiles], colorIds, transaction);
     await transaction.commit();
     localImagePath = null;
     colorImagePaths = [];
@@ -658,8 +665,8 @@ exports.update = async (req, res) => {
       await SofaColor.destroy({ where: { sofa_model_id: sofa.id }, transaction });
       if (colorIds.length) await SofaColor.bulkCreate(variants.map((variant) => ({ sofa_model_id: sofa.id, ...variant })), { transaction });
     }
-    localImagePath = await saveImage(sofa, fields, file, transaction);
-    colorImagePaths = await saveColorImages(sofa, [...defaultFiles.slice(file ? 1 : 0).map((uploaded) => ({ ...uploaded, color_id: null })), ...colorFiles], colorIds || [], transaction);
+    localImagePath = await saveImage(sofa, fields, null, transaction);
+    colorImagePaths = await saveColorImages(sofa, [...defaultFiles.map((uploaded) => ({ ...uploaded, color_id: null })), ...colorFiles], colorIds || [], transaction);
     await transaction.commit();
     localImagePath = null;
     colorImagePaths = [];
