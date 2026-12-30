@@ -1195,3 +1195,237 @@
     transform: rotate(360deg);
   }
 }
+.mm-spec-row {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 40px;
+  gap: 8px;
+  align-items: center;
+}
+.mm-spec-row button {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border: 1px solid #e7d6d4;
+  border-radius: 8px;
+  background: #fff;
+  color: #bd5550;
+  cursor: pointer;
+}
+.mm-spec-view {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  padding: 8px 12px;
+  border-bottom: 1px solid #dce3df;
+  font-size: 13px;
+}
+.mm-spec-view b {
+  border-right: 1px solid #dce3df;
+}
+.mm-spec-view span {
+  padding-left: 12px;
+}
+.mm-view-media {
+  height: 320px;
+}
+.mm-v-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.mm-v-top strong {
+  font-size: 24px;
+  color: #111d18;
+}
+.mm-v-title {
+  margin: 20px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #173e32;
+}
+.mm-v-table {
+  margin: 0;
+  border: 1px solid #dce3df;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.mm-v-table > div {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  font-size: 13px;
+  border-bottom: 1px solid #dce3df;
+}
+.mm-v-table > div:last-child {
+  border-bottom: 0;
+}
+.mm-v-table dt {
+  padding: 10px 12px;
+  background: #f2f5f2;
+  color: #6b7a72;
+  overflow-wrap: anywhere;
+}
+.mm-v-table dd {
+  margin: 0;
+  padding: 10px 12px;
+  color: #111d18;
+  overflow-wrap: anywhere;
+}
+.mm-v-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #4f5c55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .mm-view-media {
+    height: 230px;
+  }
+  .mm-v-table > div {
+    grid-template-columns: 105px 1fr;
+  }
+}
+
+.mm-v-box {
+  padding: 10px 12px;
+  border: 1px solid #dce3df;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #111d18;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mm-variant {
+  gap: 14px;
+  margin-top: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f8faf8;
+}
+.mm-variant-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #dce3df;
+}
+.mm-variant-head b {
+  font-size: 14px;
+  color: #111d18;
+}
+.mm-variant-head button {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: #bd5550;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mm-variant-row {
+  align-items: end;
+  gap: 12px;
+}
+@media (max-width: 520px) {
+  .mm-variant-row {
+    grid-template-columns: 1fr;
+  }
+}
+.mm-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: #1f6b4f;
+  box-shadow: 0 3px 10px #0003;
+}
+.mm-badge.low_stock {
+  background: #a86a0a;
+}
+.mm-badge.out_of_stock {
+  background: #9a3628;
+}
+.mm-badge.made_to_order {
+  background: #2a4a8a;
+}
+
+.mm-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px;
+}
+.mm-strip button {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f2f5f2;
+  cursor: pointer;
+}
+.mm-strip button.on {
+  border-color: #173e32;
+}
+.mm-strip img,
+.mm-strip video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mm-strip i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #0005;
+  font-style: normal;
+}
+
+.mm-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 14px;
+}
+.mm-swatches button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: #6b7a72;
+  cursor: pointer;
+}
+.mm-swatches i {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #0002;
+}
+.mm-swatches button.on {
+  color: #111d18;
+  font-weight: 700;
+}
+.mm-swatches button.on i {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #173e32;
+}

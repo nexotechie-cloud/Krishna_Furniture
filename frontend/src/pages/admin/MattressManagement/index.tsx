@@ -12,6 +12,7 @@ import {
   mattressService,
   type MattressPayload,
   type MattressRecord,
+  type MasterOption,
 } from "./services/mattressService";
 import "./MattressManagement.css";
 import { useToast } from "../../../components/common/Toast";
@@ -54,9 +55,16 @@ const stockLabel: Record<MattressRecord["stock_status"], string> = {
 };
 
 type MediaDraft = { key: string; url: string; file?: File; isVideo: boolean };
+type SpecRow = { label: string; value: string };
 type MediaExtras = {
   images?: { url: string }[];
-  color_variants?: { color_id: number; images?: { url: string }[] }[];
+  size_ids?: number[];
+  specs?: SpecRow[];
+  color_variants?: {
+    color_id: number;
+    size_ids?: number[];
+    images?: { url: string }[];
+  }[];
 };
 let mediaSeq = 0;
 const isVideoUrl = (url: string) => /\.(mp4|webm|mov)(\?|#|$)/i.test(url);
@@ -175,7 +183,91 @@ function CardVideo({ src }: { src: string }) {
     </>
   );
 }
+function SizeChips({
+  options,
+  value,
+  onChange,
+}: {
+  options: MasterOption[];
+  value: number[];
+  onChange: (ids: number[]) => void;
+}) {
+  return (
+    <div className="mm-chips">
+      {options.map((s) => {
+        const id = Number(s.id);
+        const on = value.includes(id);
+        return (
+          <label key={id} className={`mm-chip ${on ? "on" : ""}`}>
+            <input
+              type="checkbox"
+              checked={on}
+              onChange={() =>
+                onChange(on ? value.filter((x) => x !== id) : [...value, id])
+              }
+            />
+            {s.name}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
 
+function SpecFields({
+  rows,
+  onChange,
+}: {
+  rows: SpecRow[];
+  onChange: (rows: SpecRow[]) => void;
+}) {
+  const edit = (i: number, patch: Partial<SpecRow>) =>
+    onChange(rows.map((r, n) => (n === i ? { ...r, ...patch } : r)));
+  return (
+    <div className="mm-field mm-description">
+      <span>Spec</span>
+      {rows.map((r, i) => (
+        <div className="mm-spec-row" key={i}>
+          <input
+            placeholder="Field name"
+            maxLength={60}
+            value={r.label}
+            onChange={(e) => edit(i, { label: e.target.value })}
+          />
+          <input
+            placeholder="Value"
+            maxLength={200}
+            value={r.value}
+            onChange={(e) => edit(i, { value: e.target.value })}
+          />
+          <button
+            type="button"
+            aria-label="Delete spec"
+            onClick={() => onChange(rows.filter((_, n) => n !== i))}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+            </svg>
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="mm-edit-button"
+        onClick={() => onChange([...rows, { label: "", value: "" }])}
+      >
+        + Add spec
+      </button>
+    </div>
+  );
+}
 export default function MattressManagement() {
   const toast = useToast();
   const [search, setSearch] = useState("");
@@ -213,6 +305,7 @@ export default function MattressManagement() {
     price: number;
     stock_status: MattressPayload["stock_status"];
     media: MediaDraft[];
+    size_ids: number[];
   };
 
   const [selectedColorIds, setSelectedColorIds] = useState<number[]>([]);
@@ -231,6 +324,7 @@ export default function MattressManagement() {
         ...prev,
         {
           color_id: colorId,
+          size_ids: [],
           price: Number(form.price) || 0,
           stock_status: form.stock_status,
           media: [],
@@ -251,6 +345,24 @@ export default function MattressManagement() {
   const [baseMedia, setBaseMedia] = useState<MediaDraft[]>([]);
   const [urlInputs, setUrlInputs] = useState<Record<string, string>>({});
   const [noColor, setNoColor] = useState(false);
+  const [sizeIds, setSizeIds] = useState<number[]>([]);
+  const [specs, setSpecs] = useState<SpecRow[]>([]);
+  const [viewColorId, setViewColorId] = useState<number | null>(null);
+  const [viewIndex, setViewIndex] = useState(0);
+  const sizeNames = (row: MattressRecord, colorId?: number) => {
+    const extra = row as MattressRecord & MediaExtras;
+    const ids =
+      extra.color_variants?.find((v) => v.color_id === colorId)?.size_ids ??
+      extra.size_ids;
+    return (
+      ids
+        ?.map((id) => sizes.find((s) => Number(s.id) === id)?.name)
+        .filter(Boolean)
+        .join(", ") ||
+      row.SizeId?.name ||
+      "—"
+    );
+  };
   const hasColors = colorVariants.length > 0;
   const showDetails = noColor || hasColors;
   const blobUrls = useRef(new Set<string>());
@@ -484,6 +596,15 @@ export default function MattressManagement() {
     );
     setBaseMedia(row ? getRowMedia(row).map(toMedia) : []);
     setUrlInputs({});
+    setViewColorId(row ? (activeColors[row.id] ?? null) : null);
+    setViewIndex(0);
+    const rowSizes = extras?.size_ids?.length
+      ? extras.size_ids
+      : row
+        ? [Number(row.size_id)]
+        : [];
+    setSizeIds(rowSizes);
+    setSpecs(extras?.specs ?? []);
     setNoColor(Boolean(row) && options.length === 0);
     setSelectedColorIds(options.map((c) => c.color_id));
     setColorVariants(
@@ -494,6 +615,9 @@ export default function MattressManagement() {
         return {
           color_id: c.color_id,
           price: Number(c.price),
+          size_ids:
+            extras?.color_variants?.find((v) => v.color_id === c.color_id)
+              ?.size_ids ?? rowSizes,
           stock_status: c.stock_status,
           media: (saved ?? (i === 0 && row ? getRowMedia(row) : [])).map(
             toMedia,
@@ -521,7 +645,6 @@ export default function MattressManagement() {
     e.preventDefault();
     if (
       !form.name.trim() ||
-      !form.size_id ||
       !form.variant_id ||
       !Number.isFinite(Number(form.price)) ||
       Number(form.price) < 0
@@ -534,6 +657,17 @@ export default function MattressManagement() {
 
     if (!showDetails) {
       setFormError("Select a color or No color.");
+      return;
+    }
+    if (colorVariants.some((v) => !v.price)) {
+      setFormError("Enter a price for each color.");
+      return;
+    }
+    const sizeLists = hasColors
+      ? colorVariants.map((v) => v.size_ids)
+      : [sizeIds];
+    if (sizeLists.some((list) => !list.length)) {
+      setFormError("Select at least one size.");
       return;
     }
     setSaving(true);
@@ -558,6 +692,9 @@ export default function MattressManagement() {
       const first = color_variants[0];
       const payload = {
         ...form,
+        size_ids: [...new Set(sizeLists.flat())],
+        size_id: sizeLists[0][0],
+        specs: specs.filter((s) => s.label.trim() && s.value.trim()),
         price: first?.price ?? form.price,
         stock_status: first?.stock_status ?? form.stock_status,
         color_id: first?.color_id ?? null,
@@ -604,9 +741,15 @@ export default function MattressManagement() {
 
   const viewOptions = selected ? getColorOptions(selected) : [];
   const viewColor =
-    viewOptions.find((c) => c.color_id === activeColors[selected?.id ?? 0]) ??
-    viewOptions[0];
-
+    viewOptions.find((c) => c.color_id === viewColorId) ?? viewOptions[0];
+  const viewPhotos = !selected
+    ? []
+    : viewColor?.images.length
+      ? viewColor.images
+      : getRowMedia(selected);
+  const viewUrl = viewPhotos[viewIndex] ?? viewPhotos[0];
+  const viewSpecs =
+    (selected as (MattressRecord & MediaExtras) | null)?.specs ?? [];
   return (
     <main className="mattress-management">
       <header className="mm-page-heading">
@@ -701,18 +844,11 @@ export default function MattressManagement() {
                   onClick={() => void openDialog("view", row)}
                 >
                   {renderMedia(row, photos)}
+                  <span className={`mm-badge ${currentStock.toLowerCase()}`}>
+                    {stockLabel[currentStock]}
+                  </span>
                 </div>
                 <div className="mm-card-content">
-                  <div className="mm-pill-row">
-                    <span
-                      className={`mm-pill ${row.status === "ACTIVE" ? "active" : "inactive"}`}
-                    >
-                      {row.status === "ACTIVE" ? "Active" : "Inactive"}
-                    </span>
-                    <span className={`mm-pill ${currentStock.toLowerCase()}`}>
-                      {stockLabel[currentStock]}
-                    </span>
-                  </div>
                   <h2>{row.name}</h2>
                   <p className="mm-card-price">{money(currentPrice)}</p>
                   <dl className="mm-card-details">
@@ -726,7 +862,7 @@ export default function MattressManagement() {
                     </div>
                     <div>
                       <dt>Size</dt>
-                      <dd>{row.SizeId?.name || "—"}</dd>
+                      <dd>{sizeNames(row, currentColor?.color_id)}</dd>{" "}
                     </div>
                     <div>
                       <dt>Variant</dt>
@@ -833,86 +969,132 @@ export default function MattressManagement() {
                 ? selected?.name
                 : dialog === "edit"
                   ? "Edit mattress"
-                  : "Add a mattreszzs"}
+                  : "Add a mattress"}
             </h2>
 
             {dialog === "view" && selected ? (
               <>
                 <div className="mm-view-media">
-                  {renderMedia(
-                    selected,
-                    viewColor?.images.length
-                      ? viewColor.images
-                      : getRowMedia(selected),
+                  {!viewUrl ? (
+                    <div className="mm-image-placeholder">
+                      <span>KRISHNA</span>
+                    </div>
+                  ) : isVideoUrl(viewUrl) ? (
+                    <CardVideo key={viewUrl} src={resolveImg(viewUrl)} />
+                  ) : (
+                    <img src={resolveImg(viewUrl)} alt={selected.name} />
                   )}
                 </div>
-                <div className="mm-chips">
-                  {viewOptions.map((c) => (
-                    <button
-                      type="button"
-                      key={c.color_id}
-                      className={`mm-chip ${c.color_id === viewColor?.color_id ? "on" : ""}`}
-                      onClick={() => {
-                        setActiveColors((p) => ({
-                          ...p,
-                          [selected.id]: c.color_id,
-                        }));
-                        setActiveImages((p) => ({ ...p, [selected.id]: 0 }));
-                      }}
+
+                {viewPhotos.length > 1 && (
+                  <div className="mm-strip">
+                    {viewPhotos.map((url, i) => (
+                      <button
+                        type="button"
+                        key={`${url}-${i}`}
+                        aria-label={`Show item ${i + 1}`}
+                        className={url === viewUrl ? "on" : ""}
+                        onClick={() => setViewIndex(i)}
+                      >
+                        {isVideoUrl(url) ? (
+                          <>
+                            <video
+                              src={`${resolveImg(url)}#t=0.1`}
+                              muted
+                              preload="metadata"
+                            />
+                            <i>▶</i>
+                          </>
+                        ) : (
+                          <img src={resolveImg(url)} alt="" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {viewOptions.length > 0 && (
+                  <div className="mm-swatches">
+                    {viewOptions.map((c) => (
+                      <button
+                        type="button"
+                        key={c.color_id}
+                        className={
+                          c.color_id === viewColor?.color_id ? "on" : ""
+                        }
+                        onClick={() => {
+                          setViewColorId(c.color_id);
+                          setViewIndex(0);
+                        }}
+                      >
+                        <i style={{ background: c.hex_code }} />
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mm-v-top">
+                  <strong>{money(viewColor?.price ?? selected.price)}</strong>
+                  <div className="mm-pill-row">
+                    <span
+                      className={`mm-pill ${(viewColor?.stock_status ?? selected.stock_status).toLowerCase()}`}
                     >
-                      <i
-                        className="mm-dot"
-                        style={{ background: c.hex_code }}
-                      />
-                      {c.name}
-                    </button>
-                  ))}
-                </div>
-                <div className="mm-view-details">
-                  <div>
-                    <b>Product ID</b>
-                    <span>{selected.product_code}</span>
-                  </div>
-                  <div>
-                    <b>Thickness</b>
-                    <span>{selected.CategoryId?.name || "—"}</span>
-                  </div>
-                  <div>
-                    <b>Size</b>
-                    <span>{selected.SizeId?.name || "—"}</span>
-                  </div>
-                  <div>
-                    <b>Variant</b>
-                    <span>{selected.VariantId?.name || "—"}</span>
-                  </div>
-                  <div>
-                    <b>Color</b>
-                    <span>{viewColor?.name ?? "—"}</span>
-                  </div>
-                  <div>
-                    <b>Price</b>
-                    <span>{money(viewColor?.price ?? selected.price)}</span>
-                  </div>
-                  <div>
-                    <b>Stock</b>
-                    <span>
                       {
                         stockLabel[
                           viewColor?.stock_status ?? selected.stock_status
                         ]
                       }
                     </span>
-                  </div>
-                  <div>
-                    <b>Status</b>
-                    <span>
+                    <span
+                      className={`mm-pill ${selected.status === "ACTIVE" ? "active" : "inactive"}`}
+                    >
                       {selected.status === "ACTIVE" ? "Active" : "Inactive"}
                     </span>
                   </div>
                 </div>
-                <div className="mm-view-desc-box">
-                  <b>Description</b>
-                  <p>{selected.meta_description || "—"}</p>
+
+                <h3 className="mm-v-title">Details</h3>
+                <dl className="mm-v-table">
+                  <div>
+                    <dt>Product ID</dt>
+                    <dd>{selected.product_code}</dd>
+                  </div>
+                  <div>
+                    <dt>Thickness</dt>
+                    <dd>{selected.CategoryId?.name || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Size</dt>
+                    <dd>{sizeNames(selected, viewColor?.color_id)}</dd>
+                  </div>
+                  <div>
+                    <dt>Variant</dt>
+                    <dd>{selected.VariantId?.name || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Color</dt>
+                    <dd>{viewColor?.name ?? "No color"}</dd>
+                  </div>
+                </dl>
+
+                <h3 className="mm-v-title">Specifications</h3>
+                {viewSpecs.length ? (
+                  <dl className="mm-v-table">
+                    {viewSpecs.map((s, i) => (
+                      <div key={i}>
+                        <dt>{s.label}</dt>
+                        <dd>{s.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="mm-v-text">No specifications added.</p>
+                )}
+
+                <h3 className="mm-v-title">Description</h3>
+                <div className="mm-v-box">
+                  {selected.meta_description || "—"}
                 </div>
                 <div className="mm-dialog-actions mm-center">
                   <button className="mm-cancel" onClick={() => setDialog(null)}>
@@ -954,21 +1136,6 @@ export default function MattressManagement() {
                         })),
                       ]}
                       ariaLabel="Thickness"
-                    />
-                  </div>
-                  <div className="mm-field">
-                    <span>Size</span>
-                    <Dropdown
-                      value={String(form.size_id || "")}
-                      onChange={(v) => setField("size_id", Number(v))}
-                      options={[
-                        { value: "", label: "Select size" },
-                        ...sizes.map((x) => ({
-                          value: String(x.id),
-                          label: x.name,
-                        })),
-                      ]}
-                      ariaLabel="Size"
                     />
                   </div>
                   <div className="mm-field">
@@ -1025,43 +1192,83 @@ export default function MattressManagement() {
                       const info = colors.find((c) => c.id === v.color_id);
                       return (
                         <div className="mm-variant" key={v.color_id}>
-                          <b>
+                          <div className="mm-variant-head">
                             <i
                               className="mm-dot"
                               style={{ background: info?.hex_code }}
-                            />{" "}
-                            {info?.name}
-                          </b>
-                          <div className="mm-variant-row">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={v.price}
-                              aria-label="Price"
-                              onChange={(e) =>
-                                updateColorVariant(v.color_id, {
-                                  price: Number(e.target.value),
-                                })
-                              }
                             />
-                            <Dropdown
-                              value={v.stock_status}
-                              options={STOCK_OPTIONS}
-                              ariaLabel="Stock status"
-                              onChange={(s) =>
+                            <b>{info?.name}</b>
+                            <button
+                              type="button"
+                              onClick={() => toggleColor(v.color_id, false)}
+                            >
+                              Remove
+                            </button>
+                          </div>
+
+                          <div className="mm-variant-row">
+                            <label className="mm-field">
+                              <span>Price (₹)</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="₹ 0"
+                                value={v.price || ""}
+                                onChange={(e) =>
+                                  updateColorVariant(v.color_id, {
+                                    price: Number(e.target.value),
+                                  })
+                                }
+                              />
+                            </label>
+                            <div className="mm-field">
+                              <span>Stock status</span>
+                              <Dropdown
+                                value={v.stock_status}
+                                options={STOCK_OPTIONS}
+                                ariaLabel="Stock status"
+                                onChange={(s) =>
+                                  updateColorVariant(v.color_id, {
+                                    stock_status:
+                                      s as MattressPayload["stock_status"],
+                                  })
+                                }
+                              />
+                            </div>
+                          </div>
+
+                          <div className="mm-field">
+                            <span>Size</span>
+                            <SizeChips
+                              options={sizes}
+                              value={v.size_ids}
+                              onChange={(ids) =>
                                 updateColorVariant(v.color_id, {
-                                  stock_status:
-                                    s as MattressPayload["stock_status"],
+                                  size_ids: ids,
                                 })
                               }
                             />
                           </div>
-                          {renderPicker(v.color_id, v.media)}
+
+                          <div className="mm-field">
+                            <span>Images and videos</span>
+                            {renderPicker(v.color_id, v.media)}
+                          </div>
                         </div>
                       );
                     })}
                   </div>
+                  {showDetails && !hasColors && (
+                    <div className="mm-field mm-description">
+                      <span>Size</span>
+                      <SizeChips
+                        options={sizes}
+                        value={sizeIds}
+                        onChange={setSizeIds}
+                      />
+                    </div>
+                  )}
                   {showDetails && !hasColors && (
                     <label className="mm-field">
                       <span>Price</span>
@@ -1129,7 +1336,10 @@ export default function MattressManagement() {
                         placeholder="Describe materials, support, and comfort..."
                       />
                     </label>
-                  )}{" "}
+                  )}
+                  {showDetails && (
+                    <SpecFields rows={specs} onChange={setSpecs} />
+                  )}
                 </div>
                 {formError && (
                   <p className="mm-form-error" role="alert">

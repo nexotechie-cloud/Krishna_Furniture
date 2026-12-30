@@ -67,6 +67,23 @@ module.exports = (sequelize, DataTypes, Sequelize) => {
           return typeof v === "string" ? JSON.parse(v) : v || [];
         },
       },
+
+      size_ids: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        get() {
+          const v = this.getDataValue("size_ids");
+          return typeof v === "string" ? JSON.parse(v) : v || [];
+        },
+      },
+      specs: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        get() {
+          const v = this.getDataValue("specs");
+          return typeof v === "string" ? JSON.parse(v) : v || [];
+        },
+      },
       created_by: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       created_at: {
         type: DataTypes.DATE,

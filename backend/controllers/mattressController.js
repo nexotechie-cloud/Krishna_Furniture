@@ -187,6 +187,28 @@ const cleanMedia = (list) =>
     .filter((u) => u.startsWith("/uploads/") || /^https?:\/\//i.test(u))
     .map((url) => ({ url }));
 
+const cleanIds = (list) =>
+  [...new Set((Array.isArray(list) ? list : []).map(Number))].filter(
+    (n) => n > 0,
+  );
+const cleanSpecs = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((s) => ({
+      label: String(s?.label || "")
+        .trim()
+        .slice(0, 60),
+      value: String(s?.value || "")
+        .trim()
+        .slice(0, 200),
+    }))
+    .filter((s) => s.label && s.value);
+async function validSizes(ids, transaction) {
+  const count = await Size.count({
+    where: { id: ids, product_type: "MATTRESS", is_active: true },
+    transaction,
+  });
+  return ids.length > 0 && count === ids.length;
+}
 async function cleanVariants(list, transaction) {
   const out = [];
   for (const v of Array.isArray(list) ? list : []) {
@@ -204,8 +226,11 @@ async function cleanVariants(list, transaction) {
       )
     )
       return null;
+    const size_ids = cleanIds(v.size_ids);
+    if (!(await validSizes(size_ids, transaction))) return null;
     out.push({
       color_id: color.id,
+      size_ids,
       price,
       stock_status: v.stock_status,
       images: cleanMedia(v.images),
@@ -348,7 +373,10 @@ exports.create = async (req, res) => {
     const productCode = await nextProductCode(transaction);
     const slug = `${slugify(body.name)}-${Date.now().toString(36)}`;
     const variants = await cleanVariants(body.color_variants, transaction);
-    if (!variants) {
+    if (
+      !variants ||
+      !(await validSizes(cleanIds(body.size_ids), transaction))
+    ) {
       await transaction.rollback();
       return res
         .status(400)
@@ -373,6 +401,8 @@ exports.create = async (req, res) => {
         image_url: body.image_url ? String(body.image_url).trim() : null,
         images: cleanMedia(body.images),
         color_variants: variants,
+        size_ids: cleanIds(body.size_ids),
+        specs: cleanSpecs(body.specs),
         meta_description: body.meta_description
           ? String(body.meta_description).trim().slice(0, 255)
           : null,
@@ -486,12 +516,21 @@ exports.update = async (req, res) => {
           .json({ success: false, message: "Invalid color details." });
       updates.color_variants = variants;
     }
+    if ("size_ids" in body) {
+      const ids = cleanIds(body.size_ids);
+      if (!(await validSizes(ids)))
+        return res
+          .status(400)
+          .json({ success: false, message: "Invalid size." });
+      updates.size_ids = ids;
+    }
+    if ("specs" in body) updates.specs = cleanSpecs(body.specs);
     await row.update(updates);
     const saved = await Mattress.findByPk(row.id, { include: includes });
     return res.json({
       success: true,
       message: "Mattress updated successfully.",
-      data: saved,
+      data: await withColors(saved),
     });
   } catch (error) {
     return fail(res, error);
